@@ -1,0 +1,2064 @@
+openapi: 3.1.0
+info:
+  title: Mate Literario API
+  version: 0.1.0
+  description: |
+    JSON API for the Mate Literario book club. The rules below hold for every
+    operation; an operation's own description names any exception.
+
+    ## Authentication
+
+    Four operations are public: `getHealth`, `getReadiness`, `signUp`, and
+    `logIn`. Every other operation needs the session token returned by sign
+    up or log in, sent as `Authorization: Bearer <token>`. Without a valid
+    token the answer is `401` `unauthenticated`. Tokens never expire; they
+    stop working on log out or when the member is removed.
+
+    There are two roles. Any signed-in member may call an operation unless
+    its description starts with "Admins only"; there, a member who is not an
+    admin gets `403` `forbidden`. The role is read again on every request,
+    so granting or revoking admin takes effect at once.
+
+    ## Ids, numbers, and dates
+
+    Ids are strings of digits, in JSON and in paths. A path id that is not a
+    positive integer is answered with `404`, like an id that names nothing.
+    Counts, scores, XP, levels, and sizes are JSON numbers. Timestamps are
+    RFC 3339 in UTC (`2026-11-30T18:00:00Z`). A reading's two dates are plain
+    days (`2026-12-01`).
+
+    ## Request bodies
+
+    A JSON body must be one JSON object holding only the documented fields,
+    at most 64 KiB. An empty or malformed body, an array, a field of the
+    wrong JSON type, an unknown field, trailing data, or a larger body is
+    answered with `400` `invalid_json`. A documented field that is missing
+    or `null` is not a `400`: it counts as not sent, and a required one is
+    then answered with `422`. The request's `Content-Type` is not checked.
+    Only `uploadBookFile` takes a body that is not JSON. An operation that
+    documents no body ignores one that is sent.
+
+    ## Errors
+
+    Every error has one shape, `{"error": {"code": "...", "message": "..."}}`.
+    `code` is stable and meant for programs; `message` is English text that
+    is safe to show. When a request breaks several rules, only the first one
+    is reported. These are all the codes:
+
+    | Status | Code | Meaning |
+    |---|---|---|
+    | 400 | `invalid_json` | The JSON body is unusable (see Request bodies). |
+    | 400 | `invalid_body` | An uploaded file is not as long as its `Content-Length`. |
+    | 401 | `unauthenticated` | The token is missing or no longer valid. |
+    | 401 | `invalid_credentials` | Log in failed. |
+    | 403 | `forbidden` | The caller is not an admin, or not the comment's author. |
+    | 404 | `not_found` | The path, or the thing an id names, does not exist; the message says which. |
+    | 409 | `email_taken` | Sign up with an email that already has an account. |
+    | 409 | `last_admin` | The change would leave the club without an admin. |
+    | 409 | `proposal_not_open` | The proposal picked for a reading was already read. |
+    | 409 | `reading_in_progress` | The club is already reading another book. |
+    | 409 | `reading_finished` | The reading is finished; its meetings are frozen. |
+    | 409 | `voting_closed` | The proposal is no longer open; its votes are frozen. |
+    | 411 | `length_required` | An upload without `Content-Length`. |
+    | 413 | `file_too_large` | An upload over 50 MB. |
+    | 422 | `validation_failed` | A field or query parameter breaks an input rule; the message names it. |
+    | 500 | `internal` | Unexpected server error, logged with the request id. |
+    | 502 | `storage_unavailable` | The file storage service failed. |
+    | 503 | `not_ready` | The database did not answer the readiness check. |
+
+    ## Unknown paths and methods
+
+    A path the API does not have is answered with `404` `not_found`, message
+    `not found`. So is a known path called with a method it does not
+    support: the API never answers `405`.
+
+    ## Pagination
+
+    Three lists are paginated: `listMembers`, `listLibrary`, and
+    `listComments`. All three take `limit` (1 to 100, default 50) and
+    `cursor`, and answer with the items plus `next_cursor`. Send
+    `next_cursor` back as `cursor`, with the other parameters unchanged, to
+    get the next page; it is `null` on the last page. The items are under a
+    different name in each list (`users`, `entries`, `comments`). The other
+    lists (`listMeetings`, `listAttendances`, `listBookFiles`) return
+    everything at once.
+
+    ## Order of checks
+
+    A request is checked in this order, and the first failure is the answer:
+
+    1. the token (`401`);
+    2. the shape of the path values: an id that is not a positive integer,
+       or an unknown file format (`404`);
+    3. the JSON body (`400`);
+    4. the admin rule (`403`);
+    5. the input rules (`422`);
+    6. whether the thing each id names exists (`404`);
+    7. rules about its current state (`409`).
+
+    So on an admin-only operation, a member who is not an admin gets `404`
+    for a malformed id and `400` for invalid JSON, and `403` in every other
+    case, whether or not the id names something.
+
+    ## Request id
+
+    Every response carries an `X-Request-Id` header generated by the server.
+    Quote it when reporting a problem; server logs carry the same id.
+
+    ## Browsers (CORS)
+
+    A page served from another address can call the API only when that
+    address is listed in the server's `CORS_ALLOWED_ORIGINS` setting, a
+    comma-separated list of exact origins such as `http://localhost:5173`.
+    With the setting empty, no CORS header is ever sent.
+
+    For a request whose `Origin` header is in the list:
+
+    - every response, errors included, carries
+      `Access-Control-Allow-Origin` with that origin, so the page can read it;
+    - the page can also read the `X-Request-Id` response header;
+    - a preflight (`OPTIONS` with `Access-Control-Request-Method`) is
+      answered with `204` on any path, allowing the methods `GET`, `POST`,
+      `PUT`, `DELETE` and the request headers `Authorization` and
+      `Content-Type`. Browsers may cache that answer for 10 minutes.
+
+    This is the one case where a path that does not exist does not answer
+    `404`.
+
+    A request from any other origin is handled as usual but gets no CORS
+    header, so the browser keeps the page from reading the response; its
+    preflight gets the usual `404`. CORS is not access control: every
+    operation still needs its token. Cookies are not used, so send requests
+    without credentials mode and put the token in the `Authorization` header.
+servers:
+  - url: http://localhost:8080
+    description: Local (Docker Compose or `go run .`)
+
+tags:
+  - name: Health
+    description: Whether the server and its database are up. Public.
+  - name: Accounts
+    description: Sign up, log in, and log out.
+  - name: Members
+    description: The member list, profiles, removing members, and the admin role.
+  - name: Books
+    description: The book catalog.
+  - name: Proposals
+    description: Proposing a book for the club to read, and voting on proposals.
+  - name: Readings
+    description: The book the club is reading now, and the ones it finished.
+  - name: Library
+    description: "Books listed by status: proposed, being read, already read."
+  - name: Meetings
+    description: The meetings of a reading.
+  - name: Attendance
+    description: Who came to a meeting.
+  - name: Comments
+    description: Members' comments on a book.
+  - name: Ratings
+    description: Members' scores for a book and its average.
+  - name: Book files
+    description: A book's downloadable files.
+
+paths:
+  /healthz:
+    get:
+      tags: [Health]
+      operationId: getHealth
+      security: []
+      summary: Check the process is up
+      description: Public. Never touches the database; meant for the host's health check.
+      responses:
+        "200":
+          description: The server process is running.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Status" }
+
+  /readyz:
+    get:
+      tags: [Health]
+      operationId: getReadiness
+      security: []
+      summary: Check the database is reachable
+      description: Public. Pings the database and waits at most 2 seconds for the answer.
+      responses:
+        "200":
+          description: The database answered a ping within 2 seconds.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Status" }
+        "503":
+          description: "The database did not answer. Error code: `not_ready`, message `database unavailable`."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /v1/users:
+    post:
+      tags: [Accounts]
+      operationId: signUp
+      security: []
+      summary: Sign up
+      description: |
+        Public. Creates an account and logs the new member in, returning the
+        same shape as log in. The new member is never an admin. Email
+        uniqueness ignores case, and the email of a removed member stays
+        taken. The input rules are checked before the email is looked up, so
+        a taken email with another invalid field is answered with `422`. The
+        `user` object can be fetched again later with `getCurrentMember`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SignUpRequest" }
+      responses:
+        "201":
+          description: Account created; the token is returned only this once.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Session" }
+        "400": { $ref: "#/components/responses/InvalidJSON" }
+        "409":
+          description: "An account with this email already exists. Error code: `email_taken`, message `an account with this email already exists`."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        "500": { $ref: "#/components/responses/Internal" }
+    get:
+      tags: [Members]
+      operationId: listMembers
+      summary: List members
+      description: |
+        Admins only. Active members (removed members are never listed), ordered
+        by id. Pass the previous page's `next_cursor` as `cursor` for the next
+        page. The admin rule is checked before `limit` and `cursor`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PageLimit"
+        - $ref: "#/components/parameters/PageCursor"
+      responses:
+        "200":
+          description: One page of active members.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MemberPage" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        "500": { $ref: "#/components/responses/Internal" }
+
+  /v1/sessions:
+    post:
+      tags: [Accounts]
+      operationId: logIn
+      security: []
+      summary: Log in
+      description: |
+        Public. Each log in creates a new, independent session; earlier ones
+        stay valid. The email is matched ignoring case and surrounding spaces.
+        Only an empty email or password is a `422`; every other failure is
+        the same `401`. The `user` object can be fetched again later with
+        `getCurrentMember`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LogInRequest" }
+      responses:
+        "201":
+          description: Logged in; the token is returned only this once.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Session" }
+        "400": { $ref: "#/components/responses/InvalidJSON" }
+        "401":
+          description: |
+            Unknown email, wrong password, a password over 72 bytes, or a
+            removed member; all four look the same. Error code:
+            `invalid_credentials`, message `email or password is incorrect`.
+            Unlike the other `401`, this one carries no `WWW-Authenticate`
+            header.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        "500": { $ref: "#/components/responses/Internal" }
+
+  /v1/sessions/current:
+    delete:
+      tags: [Accounts]
+      operationId: logOut
+      summary: Log out
+      description: |
+        Any member. Ends only the session whose token is sent; other sessions
+        stay valid. No request body is read. Calling it again with the same
+        token is answered with `401`, because that token no longer works.
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Session ended. The token no longer works.
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "500": { $ref: "#/components/responses/Internal" }
+
+  /v1/users/me:
+    get:
+      tags: [Accounts]
+      operationId: getCurrentMember
+      summary: View the signed-in member
+      description: |
+        Any member. Returns the caller's own account, the same `user` object
+        that sign up and log in return. The caller is taken only from the
+        token; the request has no id, no parameters, and no body. Use it to
+        restore a session from a stored token and to learn whether the member
+        is an admin. The values are read on each call, so an admin flag
+        granted or revoked by someone else shows on the next call.
+
+        The email is returned only to its owner; this operation never returns
+        another member's account. For XP, level, and meetings attended, call
+        `getProfile` with the returned `id`. `me` works only on this path: it
+        is not accepted in place of an id anywhere else.
+
+        A token whose member has been removed is answered with `401`, like
+        any other token that no longer works.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The caller's account.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "500": { $ref: "#/components/responses/Internal" }
+
+  /v1/users/{id}/profile:
+    get:
+      tags: [Members]
+      operationId: getProfile
+      summary: View a member's profile
+      description: |
+        Any member. Shows any active member's profile, including the caller's own.
+        It shows the display name, how many meetings the member was confirmed
+        at, their total XP, and their level. The email is never returned.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/UserID"
+      responses:
+        "200":
+          description: The member's profile.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Profile" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404":
+          description: |
+            No active member has this id (removed members count as missing).
+            Error code: `not_found`, message `member not found`.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+
+  /v1/users/{id}:
+    delete:
+      tags: [Members]
+      operationId: removeMember
+      summary: Remove a member
+      description: |
+        Admins only. Soft delete: the member's comments, votes, and XP history
+        stay, their tokens stop working at once, and their email stays taken.
+        An admin may remove themselves unless they are the last admin. No
+        request body is read. Removing a member who is already removed is
+        answered with `404`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/UserID"
+      responses:
+        "204":
+          description: Member removed.
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/MemberNotFound" }
+        "409": { $ref: "#/components/responses/LastAdmin" }
+        "500": { $ref: "#/components/responses/Internal" }
+
+  /v1/users/{id}/admin:
+    put:
+      tags: [Members]
+      operationId: grantAdmin
+      summary: Grant admin
+      description: |
+        Admins only. Granting to someone who is already an admin changes
+        nothing, so retrying is safe. No request body is read.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/UserID"
+      responses:
+        "200":
+          description: The user, now an admin.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/MemberNotFound" }
+        "500": { $ref: "#/components/responses/Internal" }
+    delete:
+      tags: [Members]
+      operationId: revokeAdmin
+      summary: Revoke admin
+      description: |
+        Admins only. Revoking from a non-admin changes nothing, so retrying is
+        safe. An admin may revoke their own admin unless they are the last
+        admin, which is the only case answered with `409`. No request body is
+        read.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/UserID"
+      responses:
+        "200":
+          description: The user, no longer an admin.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/MemberNotFound" }
+        "409": { $ref: "#/components/responses/LastAdmin" }
+        "500": { $ref: "#/components/responses/Internal" }
+
+  /v1/books:
+    post:
+      tags: [Books]
+      operationId: createBook
+      summary: Add a book to the catalog
+      description: |
+        Any member. Find-or-create: if a book with the same title and author
+        already exists (surrounding spaces trimmed, case ignored), nothing is
+        written and that book is returned with `200`, keeping its original
+        spelling and `created_by`. Retrying the same request is safe.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateBookRequest" }
+      responses:
+        "201":
+          description: Book added; `created_by` is the caller.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Book" }
+        "200":
+          description: The book already existed; it is returned unchanged.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Book" }
+        "400": { $ref: "#/components/responses/InvalidJSON" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        "500": { $ref: "#/components/responses/Internal" }
+
+  /v1/books/{id}:
+    get:
+      tags: [Books]
+      operationId: getBook
+      summary: View a book's details
+      description: Any member.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BookID"
+      responses:
+        "200":
+          description: The book.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Book" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/BookNotFound" }
+        "500": { $ref: "#/components/responses/Internal" }
+
+  /v1/books/{id}/cover:
+    put:
+      tags: [Books]
+      operationId: setBookCover
+      summary: Set a book's cover
+      description: |
+        Admins only. Stores the address of a cover image hosted elsewhere,
+        replacing any existing cover, so retrying is safe. The server never
+        requests the address, so it does not check that an image is there.
+        A non-admin gets `403` whatever the id or the body.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BookID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SetBookCoverRequest" }
+      responses:
+        "200":
+          description: The book, with its new cover.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Book" }
+        "400": { $ref: "#/components/responses/InvalidJSON" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/BookNotFound" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        "500": { $ref: "#/components/responses/Internal" }
+    delete:
+      tags: [Books]
+      operationId: removeBookCover
+      summary: Remove a book's cover
+      description: |
+        Admins only. Removing the cover of a book that has none changes
+        nothing, so retrying is safe. No request body is read. A non-admin
+        gets `403` whatever the id.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BookID"
+      responses:
+        "200":
+          description: The book, with `cover_url` null.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Book" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/BookNotFound" }
+        "500": { $ref: "#/components/responses/Internal" }
+
+  /v1/books/{id}/proposals:
+    post:
+      tags: [Proposals]
+      operationId: createProposal
+      summary: Propose a book for the club to read
+      description: |
+        Any member. A book has at most one open proposal (`reading_proposal`).
+        If this book already has one, nothing is written and that proposal is
+        returned with `200`, keeping its original `proposed_by` and `pitch`;
+        the pitch sent is still validated but then discarded. Retrying the
+        same request is safe. A book the club is reading or has already read
+        can be proposed again. Add the book first with `POST /v1/books`.
+
+        Proposing counts as voting: a new proposal (`201`) includes the
+        proposer's vote, and a `200` duplicate records the caller's vote on the
+        existing proposal (once; re-posting adds nothing). The response shows
+        the resulting `vote_count`, with `voted: true`.
+
+        A new proposal (`201`) earns the proposer 2 XP, recorded once per
+        proposal together with the proposal itself. A `200` duplicate earns
+        nothing, and votes never earn XP.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BookID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateProposalRequest" }
+      responses:
+        "201":
+          description: Proposal created in `reading_proposal`; `proposed_by` is the caller, and its one vote is theirs.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Proposal" }
+        "200":
+          description: The book already had an open proposal; it is returned unchanged except for the caller's vote.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Proposal" }
+        "400": { $ref: "#/components/responses/InvalidJSON" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/BookNotFound" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        "500": { $ref: "#/components/responses/Internal" }
+
+  /v1/proposals/{id}:
+    get:
+      tags: [Proposals]
+      operationId: getProposal
+      summary: View a proposal
+      description: Any member. Returns the proposal in any status, with its vote count and whether the caller voted.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ProposalID"
+      responses:
+        "200":
+          description: The proposal.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Proposal" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/ProposalNotFound" }
+        "500": { $ref: "#/components/responses/Internal" }
+
+  /v1/proposals/{id}/vote:
+    put:
+      tags: [Proposals]
+      operationId: voteForProposal
+      summary: Vote for a proposal
+      description: |
+        Any member, on a proposal in `reading_proposal`. Voting again changes
+        nothing, so retrying is safe. No request body is read. Votes earn no XP.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ProposalID"
+      responses:
+        "200":
+          description: The proposal, with `voted` true and the updated `vote_count`.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Proposal" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/ProposalNotFound" }
+        "409": { $ref: "#/components/responses/VotingClosed" }
+        "500": { $ref: "#/components/responses/Internal" }
+    delete:
+      tags: [Proposals]
+      operationId: removeVote
+      summary: Remove your vote from a proposal
+      description: |
+        Any member, on a proposal in `reading_proposal`. Removing a vote you do
+        not have changes nothing, so retrying is safe. The proposer may remove
+        their own vote; the count can reach 0 and the proposal stays open. No
+        request body is read.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ProposalID"
+      responses:
+        "200":
+          description: The proposal, with `voted` false and the updated `vote_count`.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Proposal" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/ProposalNotFound" }
+        "409": { $ref: "#/components/responses/VotingClosed" }
+        "500": { $ref: "#/components/responses/Internal" }
+
+  /v1/readings:
+    post:
+      tags: [Readings]
+      operationId: startReading
+      summary: Start the club reading a book
+      description: |
+        Admins only. Send exactly one of `proposal_id` (pick an open proposal)
+        or `book_id` (add a catalog book directly). The club reads one book at
+        a time, so this fails with `409` `reading_in_progress` while another
+        reading is in progress.
+
+        Picking moves the proposal from `reading_proposal` to
+        `currently_reading` and creates its reading together. Its votes are
+        frozen from then on. Other open proposals are not touched.
+
+        With `book_id`, the book's open proposal is picked when it has one,
+        keeping its proposer, pitch, and votes. Otherwise a proposal is created
+        for the reading with the admin as `proposed_by`, no pitch, no vote, and
+        no XP. Add the book first with `POST /v1/books`.
+
+        Retrying is safe: starting the reading that is already in progress
+        returns it with `200`; the dates sent must still be valid but are not
+        stored. Two identical `book_id` requests sent at the same moment may
+        instead get one `201` and one `409`. Dates can only be set here and
+        when finishing.
+
+        An id in the body is checked like this: a JSON number instead of a
+        string is `400`, a string that is not a positive integer is `422`,
+        and an id that names nothing is `404`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StartReadingRequest" }
+      responses:
+        "201":
+          description: Reading started; its `status` is `currently_reading` and `created_by` is the caller.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Reading" }
+        "200":
+          description: That proposal or book was already the current reading; it is returned unchanged.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Reading" }
+        "400": { $ref: "#/components/responses/InvalidJSON" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404":
+          description: "No proposal or book has the id sent. Error code: `not_found`, message `proposal not found` or `book not found`."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: |
+            Error code `proposal_not_open`: the proposal sent has already been
+            read; this is checked first. Error code `reading_in_progress`: the
+            club is reading another book.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        "500": { $ref: "#/components/responses/Internal" }
+
+  /v1/readings/{id}:
+    get:
+      tags: [Readings]
+      operationId: getReading
+      summary: View a reading
+      description: Any member. Returns the reading whether it is in progress or finished.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ReadingID"
+      responses:
+        "200":
+          description: The reading.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Reading" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/ReadingNotFound" }
+        "500": { $ref: "#/components/responses/Internal" }
+
+  /v1/readings/{id}/finished:
+    put:
+      tags: [Readings]
+      operationId: finishReading
+      summary: Mark a reading as read
+      description: |
+        Admins only. Moves the reading from `currently_reading` to
+        `already_read`, after which a new reading can start. `ends_on` is
+        stored when sent; otherwise the stored value is kept. Finishing a
+        finished reading changes nothing and returns it as it is (an `ends_on`
+        sent then must still be a valid date but is not stored), so retrying
+        is safe. A finished reading cannot be reopened.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ReadingID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FinishReadingRequest" }
+      responses:
+        "200":
+          description: The reading, with `status` `already_read`.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Reading" }
+        "400": { $ref: "#/components/responses/InvalidJSON" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/ReadingNotFound" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        "500": { $ref: "#/components/responses/Internal" }
+
+  /v1/library:
+    get:
+      tags: [Library]
+      operationId: listLibrary
+      summary: List the library by status
+      description: |
+        Any member. One entry per proposal in the given status, newest proposal
+        first: `reading_proposal` is the proposed shelf, `currently_reading` is
+        the book the club is reading now, `already_read` is the finished shelf.
+        A book proposed or read more than once has one entry per proposal, so
+        it can appear under more than one status and more than once under
+        `already_read`. Pass the previous page's `next_cursor` as `cursor` for
+        the next page.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          required: true
+          description: |
+            Which shelf to list. A missing or unknown value is answered with
+            `422`, message `status must be one of reading_proposal,
+            currently_reading, already_read`. It is checked before `limit`
+            and `cursor`.
+          schema:
+            type: string
+            enum: [reading_proposal, currently_reading, already_read]
+        - $ref: "#/components/parameters/PageLimit"
+        - $ref: "#/components/parameters/PageCursor"
+      responses:
+        "200":
+          description: One page of library entries; `entries` is empty when the status has none.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LibraryPage" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        "500": { $ref: "#/components/responses/Internal" }
+
+  /v1/readings/{id}/meetings:
+    post:
+      tags: [Meetings]
+      operationId: createMeeting
+      summary: Create a meeting
+      description: |
+        Admins only. Adds a meeting to a reading that is in progress
+        (`currently_reading`). Every call creates a meeting, so sending the
+        same body twice creates two. A meeting cannot be deleted; fix a
+        mistake by editing it.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ReadingID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MeetingRequest" }
+      responses:
+        "201":
+          description: The new meeting.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Meeting" }
+        "400": { $ref: "#/components/responses/InvalidJSON" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/ReadingNotFound" }
+        "409": { $ref: "#/components/responses/ReadingFinished" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        "500": { $ref: "#/components/responses/Internal" }
+    get:
+      tags: [Meetings]
+      operationId: listMeetings
+      summary: List a reading's meetings
+      description: |
+        Any member. All meetings of the reading, earliest `scheduled_at` first,
+        whether the reading is in progress or finished. Not paginated.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ReadingID"
+      responses:
+        "200":
+          description: The reading's meetings; `meetings` is empty when it has none.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MeetingList" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/ReadingNotFound" }
+        "500": { $ref: "#/components/responses/Internal" }
+
+  /v1/meetings/{id}:
+    get:
+      tags: [Meetings]
+      operationId: getMeeting
+      summary: View a meeting
+      description: Any member. Returns the meeting whether its reading is in progress or finished.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/MeetingID"
+      responses:
+        "200":
+          description: The meeting.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Meeting" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/MeetingNotFound" }
+        "500": { $ref: "#/components/responses/Internal" }
+    put:
+      tags: [Meetings]
+      operationId: updateMeeting
+      summary: Edit a meeting
+      description: |
+        Admins only. Replaces the meeting's time and location while its reading
+        is in progress (`currently_reading`). The body is the whole new state:
+        leaving `location` out clears it. Repeating the same edit is safe.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/MeetingID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MeetingRequest" }
+      responses:
+        "200":
+          description: The meeting after the edit.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Meeting" }
+        "400": { $ref: "#/components/responses/InvalidJSON" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/MeetingNotFound" }
+        "409": { $ref: "#/components/responses/ReadingFinished" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        "500": { $ref: "#/components/responses/Internal" }
+
+  /v1/meetings/{id}/attendances:
+    get:
+      tags: [Attendance]
+      operationId: listAttendances
+      summary: List who attended a meeting
+      description: |
+        Any member. Every confirmed attendance of the meeting, ordered by
+        `user_id`. Not paginated.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/MeetingID"
+      responses:
+        "200":
+          description: The meeting's attendances; `attendances` is empty when nobody is confirmed.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AttendanceList" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/MeetingNotFound" }
+        "500": { $ref: "#/components/responses/Internal" }
+
+  /v1/meetings/{id}/attendances/{user_id}:
+    put:
+      tags: [Attendance]
+      operationId: confirmAttendance
+      summary: Confirm a member attended
+      description: |
+        Admins only; no request body. Records that the member came to the
+        meeting and awards them 10 XP. Confirming a member who is already
+        confirmed changes nothing and returns the existing attendance (no
+        second award, and `confirmed_by` keeps the first admin), so retrying is
+        safe. An admin may confirm themselves. The meeting's time and its
+        reading's status are not checked. A member who has since been removed
+        is answered with `404`, even when they were confirmed before.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/MeetingID"
+        - $ref: "#/components/parameters/MemberIDPath"
+      responses:
+        "200":
+          description: The attendance.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Attendance" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404":
+          description: |
+            Error code `not_found`. Message `meeting not found`: no meeting has
+            this id. Message `member not found`: `user_id` is not a positive
+            integer, or no active member has this user id (a removed member
+            counts as missing).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+    delete:
+      tags: [Attendance]
+      operationId: unconfirmAttendance
+      summary: Un-confirm a member's attendance
+      description: |
+        Admins only; no request body. Deletes the attendance and reverses its
+        XP award. Un-confirming a member who is not confirmed changes nothing,
+        so retrying is safe; this also holds for a user id that names no
+        member. A removed member's attendance can be un-confirmed. Confirming
+        again later creates a new attendance with a new id and a new award.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/MeetingID"
+        - $ref: "#/components/parameters/MemberIDPath"
+      responses:
+        "204":
+          description: The member is not confirmed for this meeting (now, or already).
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404":
+          description: |
+            Error code `not_found`. Message `meeting not found`: no meeting has
+            this id. Message `member not found`: `user_id` is not a positive
+            integer.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+
+  /v1/books/{id}/comments:
+    post:
+      tags: [Comments]
+      operationId: createComment
+      summary: Comment on a book
+      description: |
+        Any member, on any book whatever its status. The caller is the author;
+        the request carries no user id. A member may comment on the same book
+        many times, so retrying a request that may have succeeded can add a
+        second comment.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BookID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CommentRequest" }
+      responses:
+        "201":
+          description: The new comment; `edited_at` is `null`.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Comment" }
+        "400": { $ref: "#/components/responses/InvalidJSON" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/BookNotFound" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        "500": { $ref: "#/components/responses/Internal" }
+    get:
+      tags: [Comments]
+      operationId: listComments
+      summary: List a book's comments
+      description: |
+        Any member. The book's comments ordered by id, oldest first. Deleted
+        comments are never returned; a removed member's comments stay listed
+        with their name. Pass the previous page's `next_cursor` as `cursor`
+        for the next page.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BookID"
+        - $ref: "#/components/parameters/PageLimit"
+        - $ref: "#/components/parameters/PageCursor"
+      responses:
+        "200":
+          description: One page of comments; `comments` is empty when the book has none.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CommentPage" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/BookNotFound" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        "500": { $ref: "#/components/responses/Internal" }
+
+  /v1/comments/{id}:
+    put:
+      tags: [Comments]
+      operationId: updateComment
+      summary: Edit your own comment
+      description: |
+        Only the comment's author; admins get no extra rights. Replaces the
+        body and sets `edited_at`, also when the new body equals the old one.
+        A deleted comment cannot be edited. Unlike the usual order of checks,
+        whether the comment exists and is the caller's is checked before the
+        body's input rule: an invalid body sent for a missing comment is
+        `404`, and for another member's comment `403`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/CommentID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CommentRequest" }
+      responses:
+        "200":
+          description: The edited comment.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Comment" }
+        "400": { $ref: "#/components/responses/InvalidJSON" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/NotCommentAuthor" }
+        "404": { $ref: "#/components/responses/CommentNotFound" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        "500": { $ref: "#/components/responses/Internal" }
+    delete:
+      tags: [Comments]
+      operationId: deleteComment
+      summary: Delete your own comment
+      description: |
+        Only the comment's author; admins get no extra rights. No request body
+        is read. The comment disappears from the book's list and cannot be
+        restored. Deleting your own comment again changes nothing, so retrying
+        is safe. An id that never named a comment is `404`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/CommentID"
+      responses:
+        "204":
+          description: The comment is deleted (now, or already).
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/NotCommentAuthor" }
+        "404": { $ref: "#/components/responses/CommentNotFound" }
+        "500": { $ref: "#/components/responses/Internal" }
+
+  /v1/books/{id}/rating:
+    put:
+      tags: [Ratings]
+      operationId: rateBook
+      summary: Rate a book
+      description: |
+        Any member, on any book whatever its status. Sets the caller's score,
+        or replaces it if they already rated the book; a member has at most
+        one rating per book, so retrying is safe. The caller is the rater; the
+        request carries no user id. A rating cannot be removed, only changed.
+        A `score` that is not a JSON integer (a string, `7.5`) is answered
+        with `400`; a missing, `null`, or out-of-range score with `422`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BookID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RatingRequest" }
+      responses:
+        "200":
+          description: |
+            The book's rating summary after the change; `your_score` is the
+            score just sent. The same answer for a first rating and a change.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RatingSummary" }
+        "400": { $ref: "#/components/responses/InvalidJSON" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/BookNotFound" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        "500": { $ref: "#/components/responses/Internal" }
+    get:
+      tags: [Ratings]
+      operationId: getBookRating
+      summary: View a book's rating
+      description: |
+        Any member. The book's average score, how many members rated it, and
+        the caller's own score. Other members' individual scores are never
+        returned.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BookID"
+      responses:
+        "200":
+          description: The book's rating summary.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RatingSummary" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/BookNotFound" }
+        "500": { $ref: "#/components/responses/Internal" }
+
+  /v1/books/{id}/files:
+    get:
+      tags: [Book files]
+      operationId: listBookFiles
+      summary: List a book's files
+      description: |
+        Any member. The formats the book can be downloaded in, in
+        alphabetical order of `format` (`epub`, `mobi`, `pdf`); at most three
+        items, so the list is not paginated. Use it to
+        know which download links can be asked for.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BookID"
+      responses:
+        "200":
+          description: The book's files; `files` is `[]` when it has none.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BookFileList" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/BookNotFound" }
+        "500": { $ref: "#/components/responses/Internal" }
+
+  /v1/books/{id}/files/{format}:
+    put:
+      tags: [Book files]
+      operationId: uploadBookFile
+      summary: Upload or replace a book's file
+      description: |
+        Admins only. The request body is the file's raw bytes (no JSON, no
+        multipart form), stored under the format named in the path; the
+        request's own `Content-Type` is ignored and the bytes are not
+        inspected. Uploading a format the book already has replaces that file:
+        the file keeps its `id` and takes the new size, uploader, and upload
+        time. Sending the same file again leaves one file, so a retry is safe.
+        A file cannot be deleted, only replaced.
+
+        `Content-Length` is required (a chunked upload is answered with
+        `411`), and the file must be between 1 byte and 50 MB (52,428,800
+        bytes). A declared length over the limit is answered with `413`
+        without reading the body. A member who is not an admin gets `403`
+        before any of the body is read. An upload may take up to 5 minutes.
+
+        Following the usual order of checks, a malformed book id or an
+        unknown format is answered with `404` before the admin rule, so a
+        member who is not an admin can get `404` there and `403` otherwise.
+        The size rules (`411`, `413`, `422`) come before the check that the
+        book exists.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BookID"
+        - $ref: "#/components/parameters/FileFormat"
+        - name: Content-Length
+          in: header
+          required: true
+          description: The file's size in bytes, 1 to 52428800.
+          schema: { type: integer, minimum: 1, maximum: 52428800 }
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: { type: string, format: binary }
+      responses:
+        "200":
+          description: The stored file. The same answer for a first upload and a replace.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BookFile" }
+        "400":
+          description: "The body is shorter or longer than its `Content-Length`. Nothing is recorded. Error code: `invalid_body`, message `the request body does not match its Content-Length`."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/BookOrFormatNotFound" }
+        "411":
+          description: "The body is sent without a declared length (chunked). Error code: `length_required`, message `Content-Length is required`."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "413":
+          description: "The declared size is over 50 MB. Error code: `file_too_large`, message `the file must be at most 50 MB`."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "422":
+          description: "The file is empty: `Content-Length: 0`, or no body at all. Error code: `validation_failed`, message `the file must not be empty`."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+        "502": { $ref: "#/components/responses/StorageUnavailable" }
+
+  /v1/books/{id}/files/{format}/download:
+    get:
+      tags: [Book files]
+      operationId: getBookFileDownloadLink
+      summary: Get a download link for a book's file
+      description: |
+        Any member. Returns a signed link that downloads the file straight
+        from the file storage service (Supabase), not from this API; fetch it
+        with a plain `GET` and no `Authorization` header. The link expires 60
+        seconds after it is created and works for anyone who holds it until
+        then, so use it at once and never store or share it. Every call
+        creates a new link. The file downloads under the name
+        `<book title>.<format>`, with every character of the title other than
+        letters, digits, spaces, `-`, and `_` replaced by `_`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BookID"
+        - $ref: "#/components/parameters/FileFormat"
+      responses:
+        "200":
+          description: A new signed link.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DownloadLink" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404":
+          description: |
+            No book has this id (message `book not found`), the format is not
+            `epub`, `pdf`, or `mobi` (message `file format not found`), or the
+            book has no file in that format (message `file not found`). Error
+            code: `not_found`.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Internal" }
+        "502": { $ref: "#/components/responses/StorageUnavailable" }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: |
+        The session token from sign up or log in, sent as
+        `Authorization: Bearer <token>`. Tokens never expire; they stop working
+        on logout or when the member is removed.
+
+  parameters:
+    UserID:
+      name: id
+      in: path
+      required: true
+      description: The user's id. Anything but a positive integer is answered with `404`.
+      schema: { type: string, examples: ["1"] }
+    BookID:
+      name: id
+      in: path
+      required: true
+      description: The book's id. Anything but a positive integer is answered with `404`.
+      schema: { type: string, examples: ["12"] }
+    ProposalID:
+      name: id
+      in: path
+      required: true
+      description: The proposal's id. Anything but a positive integer is answered with `404`.
+      schema: { type: string, examples: ["5"] }
+    ReadingID:
+      name: id
+      in: path
+      required: true
+      description: The reading's id. Anything but a positive integer is answered with `404`.
+      schema: { type: string, examples: ["2"] }
+    MeetingID:
+      name: id
+      in: path
+      required: true
+      description: The meeting's id. Anything but a positive integer is answered with `404`.
+      schema: { type: string, examples: ["4"] }
+    MemberIDPath:
+      name: user_id
+      in: path
+      required: true
+      description: The member's user id. Anything but a positive integer is answered with `404`.
+      schema: { type: string, examples: ["7"] }
+    CommentID:
+      name: id
+      in: path
+      required: true
+      description: The comment's id. Anything but a positive integer is answered with `404`.
+      schema: { type: string, examples: ["12"] }
+    PageLimit:
+      name: limit
+      in: query
+      required: false
+      description: |
+        How many items to return. Anything but an integer from 1 to 100 is
+        answered with `422`, message `limit must be an integer from 1 to 100`.
+        An empty value counts as not sent.
+      schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+    PageCursor:
+      name: cursor
+      in: query
+      required: false
+      description: |
+        Where the page starts: the previous page's `next_cursor`, sent back
+        unchanged. Leave it out for the first page, and do not build one
+        yourself. A malformed value is answered with `422`, message
+        `cursor is not a value returned as next_cursor`. An empty value
+        counts as not sent.
+      schema: { type: string, examples: ["57"] }
+    FileFormat:
+      name: format
+      in: path
+      required: true
+      description: The file's format, lowercase. Anything else is answered with `404`.
+      schema: { type: string, enum: [epub, pdf, mobi], examples: ["epub"] }
+
+  responses:
+    InvalidJSON:
+      description: |
+        The body is empty, is not valid JSON, is an array or a bare string or
+        number, has a field of the wrong JSON type, has unknown fields, has
+        trailing data, or is over 64 KiB. (A bare `null` is read as `{}`.)
+        Error code: `invalid_json`, message `request body must be a single
+        JSON object with only the documented fields`.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    ValidationFailed:
+      description: "A field or query parameter breaks an input rule; the message names it. Error code: `validation_failed`."
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Unauthenticated:
+      description: |
+        The token is missing, malformed, unknown, logged out, or belongs to a
+        removed member. Error code: `unauthenticated`, message `missing or
+        invalid token`.
+      headers:
+        WWW-Authenticate:
+          schema: { type: string, const: Bearer }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Forbidden:
+      description: "The caller is not an admin. Error code: `forbidden`, message `admin access required`."
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    MemberNotFound:
+      description: "No active member has this id (removed members count as missing). Error code: `not_found`, message `user not found`."
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    BookNotFound:
+      description: "No book has this id. Error code: `not_found`, message `book not found`."
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    ProposalNotFound:
+      description: "No proposal has this id. Error code: `not_found`, message `proposal not found`."
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    ReadingNotFound:
+      description: "No reading has this id. Error code: `not_found`, message `reading not found`."
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    MeetingNotFound:
+      description: "No meeting has this id. Error code: `not_found`, message `meeting not found`."
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    CommentNotFound:
+      description: |
+        No comment has this id, or it was deleted (your own deleted comment
+        still answers `204` to a delete). Error code: `not_found`, message
+        `comment not found`.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    NotCommentAuthor:
+      description: |
+        The comment belongs to another member; being an admin does not help.
+        Error code: `forbidden`, message `you can only change your own comments`.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    BookOrFormatNotFound:
+      description: |
+        No book has this id (message `book not found`), or the format is not
+        `epub`, `pdf`, or `mobi` (message `file format not found`). Error
+        code: `not_found`.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    StorageUnavailable:
+      description: |
+        The file storage service could not be reached or refused the request.
+        Nothing was recorded; retrying later is safe. Error code:
+        `storage_unavailable`.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    ReadingFinished:
+      description: "The reading is `already_read`; its meetings can no longer be created or edited. Error code: `reading_finished`."
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    VotingClosed:
+      description: "The proposal is no longer `reading_proposal`; its votes are frozen. Error code: `voting_closed`."
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    LastAdmin:
+      description: "The change would leave the club without an active admin. Error code: `last_admin`, message `the last admin cannot be demoted or removed`."
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Internal:
+      description: "Unexpected server error, logged with the request id. Error code: `internal`, message `internal server error`."
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+
+  schemas:
+    Status:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, const: ok }
+
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string, examples: [validation_failed] }
+            message: { type: string, examples: ["display_name must be 1 to 60 characters"] }
+
+    SignUpRequest:
+      type: object
+      additionalProperties: false
+      required: [email, password, display_name]
+      properties:
+        email:
+          type: string
+          description: Surrounding spaces are trimmed; must be a plain address, at most 254 bytes.
+          examples: [ana@example.com]
+        password:
+          type: string
+          description: 1 to 72 bytes, not trimmed. No other rules.
+          examples: ["correct horse battery staple"]
+        display_name:
+          type: string
+          description: Surrounding spaces are trimmed; 1 to 60 characters.
+          examples: [Ana]
+
+    LogInRequest:
+      type: object
+      additionalProperties: false
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          description: Surrounding spaces are trimmed and case is ignored. Must not be empty; its format is not checked.
+          examples: [ana@example.com]
+        password:
+          type: string
+          description: Not trimmed. Must not be empty.
+          examples: ["correct horse battery staple"]
+
+    Session:
+      type: object
+      required: [token, user]
+      properties:
+        token:
+          type: string
+          description: 43-character base64url session token. Store it; it is never shown again.
+          examples: ["q3J5cHRvZ3JhcGhpY2FsbHktcmFuZG9tLXRva2VuLTQz"]
+        user: { $ref: "#/components/schemas/User" }
+
+    User:
+      type: object
+      required: [id, email, display_name, is_admin, created_at]
+      properties:
+        id: { type: string, examples: ["1"] }
+        email: { type: string, examples: [ana@example.com] }
+        display_name: { type: string, examples: [Ana] }
+        is_admin: { type: boolean, examples: [false] }
+        created_at: { type: string, format: date-time, examples: ["2026-11-25T20:00:00Z"] }
+
+    MemberPage:
+      type: object
+      required: [users, next_cursor]
+      properties:
+        users:
+          type: array
+          description: Always an array; ordered by id.
+          items: { $ref: "#/components/schemas/User" }
+        next_cursor:
+          type: [string, "null"]
+          description: Pass as `cursor` for the next page; `null` on the last page.
+          examples: ["57"]
+
+    CreateBookRequest:
+      type: object
+      additionalProperties: false
+      required: [title, author]
+      properties:
+        title:
+          type: string
+          description: |
+            Surrounding spaces are trimmed; 1 to 200 characters, no NUL. Member-entered
+            plain text: a UI must render it as text, never as HTML.
+          examples: [Rayuela]
+        author:
+          type: string
+          description: |
+            Surrounding spaces are trimmed; 1 to 200 characters, no NUL. Member-entered
+            plain text: a UI must render it as text, never as HTML.
+          examples: [Julio Cortázar]
+
+    SetBookCoverRequest:
+      type: object
+      required: [cover_url]
+      properties:
+        cover_url:
+          type: string
+          format: uri
+          description: |
+            An absolute `https` address of an image, 1 to 2000 characters
+            after surrounding whitespace is trimmed (so no `minLength` or
+            `maxLength` is declared here). It must have a host and
+            must not contain whitespace, control characters, or a
+            `user:password@` part. A missing, `null`, or empty value, and any
+            other scheme (`http`, `data`, `javascript`), is a `422`.
+          examples: ["https://covers.example.com/rayuela.jpg"]
+    Book:
+      type: object
+      required: [id, title, author, cover_url, created_by, created_at]
+      properties:
+        id: { type: string, examples: ["12"] }
+        title:
+          type: string
+          description: Member-entered plain text; render as text, never as HTML.
+          examples: [Rayuela]
+        author:
+          type: string
+          description: Member-entered plain text; render as text, never as HTML.
+          examples: [Julio Cortázar]
+        cover_url:
+          type: [string, "null"]
+          format: uri
+          description: |
+            The `https` address of the book's cover image, hosted on another
+            site, or `null` when the book has no cover. Admin-entered and
+            returned exactly as sent (trimmed). The server never requests it,
+            so the image may be missing: handle a failed load. Use it only as
+            an image source, never as HTML or as a link to follow.
+          examples: ["https://covers.example.com/rayuela.jpg"]
+        created_by:
+          type: string
+          description: Id of the member who added the book (who may since have been removed).
+          examples: ["3"]
+        created_at: { type: string, format: date-time, examples: ["2026-11-26T18:00:00Z"] }
+
+    CreateProposalRequest:
+      type: object
+      additionalProperties: false
+      description: "`{}` is a valid body: the pitch is optional."
+      properties:
+        pitch:
+          type: [string, "null"]
+          description: |
+            Why the club should read the book. Surrounding spaces are trimmed; at
+            most 1000 characters, no NUL. Missing, `null`, empty, or whitespace-only
+            means no pitch. Member-entered plain text: a UI must render it as text,
+            never as HTML.
+          examples: [A novel you can read in any order.]
+
+    Proposal:
+      type: object
+      required: [id, book_id, proposed_by, proposed_by_display_name, status, pitch, created_at, vote_count, voted]
+      properties:
+        id: { type: string, examples: ["5"] }
+        book_id: { type: string, examples: ["12"] }
+        proposed_by:
+          type: string
+          description: Id of the member who proposed the book (who may since have been removed).
+          examples: ["3"]
+        proposed_by_display_name:
+          type: string
+          description: |
+            Current display name of the member in `proposed_by`, never empty.
+            A removed member keeps their name here. It is always the
+            proposer's name, never the caller's. Member-entered plain text;
+            render as text, never as HTML.
+          examples: [Ana]
+        status:
+          type: string
+          enum: [reading_proposal, currently_reading, already_read]
+          description: |
+            `reading_proposal` is an open proposal; `currently_reading` is the book
+            the club is reading now; `already_read` is finished. A book has at
+            most one `reading_proposal` at a time.
+          examples: [reading_proposal]
+        pitch:
+          type: [string, "null"]
+          description: The proposer's pitch, or `null` when none was given. Member-entered plain text; render as text, never as HTML.
+          examples: [A novel you can read in any order.]
+        created_at: { type: string, format: date-time, examples: ["2026-11-26T18:00:00Z"] }
+        vote_count:
+          type: integer
+          minimum: 0
+          description: |
+            Votes from members who are not removed. A JSON number, unlike ids.
+            Frozen once the proposal leaves `reading_proposal`.
+          examples: [4]
+        voted:
+          type: boolean
+          description: Whether the caller has voted for this proposal.
+          examples: [true]
+
+    StartReadingRequest:
+      type: object
+      additionalProperties: false
+      description: Exactly one of `proposal_id` and `book_id` is required.
+      properties:
+        proposal_id:
+          type: [string, "null"]
+          description: |
+            Id of an open proposal to pick. A JSON string of digits, like
+            every id; `null` counts as not sent.
+          examples: ["5"]
+        book_id:
+          type: [string, "null"]
+          description: |
+            Id of a catalog book to start reading directly. A JSON string of
+            digits; `null` counts as not sent.
+          examples: ["12"]
+        starts_on:
+          type: [string, "null"]
+          format: date
+          description: Optional first day of the reading, `YYYY-MM-DD`.
+          examples: ["2026-12-01"]
+        ends_on:
+          type: [string, "null"]
+          format: date
+          description: Optional last day of the reading, `YYYY-MM-DD`; not before `starts_on`.
+          examples: ["2026-12-31"]
+
+    FinishReadingRequest:
+      type: object
+      additionalProperties: false
+      description: "`{}` is a valid body: `ends_on` is optional."
+      properties:
+        ends_on:
+          type: [string, "null"]
+          format: date
+          description: |
+            Last day of the reading, `YYYY-MM-DD`; not before the reading's
+            `starts_on`. Missing or `null` keeps the stored value.
+          examples: ["2026-12-20"]
+
+    Reading:
+      type: object
+      required: [id, proposal_id, book_id, status, starts_on, ends_on, created_by, created_at]
+      properties:
+        id: { type: string, examples: ["2"] }
+        proposal_id:
+          type: string
+          description: Id of the proposal this reading came from. Each proposal has at most one reading.
+          examples: ["5"]
+        book_id: { type: string, examples: ["12"] }
+        status:
+          type: string
+          enum: [currently_reading, already_read]
+          description: The status of the reading's proposal; a reading has none of its own.
+          examples: [currently_reading]
+        starts_on:
+          type: [string, "null"]
+          format: date
+          description: First day of the reading, or `null` when not set.
+          examples: ["2026-12-01"]
+        ends_on:
+          type: [string, "null"]
+          format: date
+          description: Last day of the reading, or `null` when not set. Never before `starts_on`.
+          examples: ["2026-12-31"]
+        created_by:
+          type: string
+          description: Id of the admin who started the reading (who may since have been removed).
+          examples: ["1"]
+        created_at: { type: string, format: date-time, examples: ["2026-11-27T18:00:00Z"] }
+
+    LibraryEntry:
+      type: object
+      required: [book, proposal, reading]
+      properties:
+        book: { $ref: "#/components/schemas/Book" }
+        proposal: { $ref: "#/components/schemas/Proposal" }
+        reading:
+          description: |
+            The reading that came from the proposal, or `null` when it has none,
+            which is every `reading_proposal` entry. Its `status` equals the
+            proposal's.
+          oneOf:
+            - $ref: "#/components/schemas/Reading"
+            - type: "null"
+
+    LibraryPage:
+      type: object
+      required: [entries, next_cursor]
+      properties:
+        entries:
+          type: array
+          description: Always an array; empty when nothing has the status.
+          items: { $ref: "#/components/schemas/LibraryEntry" }
+        next_cursor:
+          type: [string, "null"]
+          description: Pass as `cursor` for the next page; `null` on the last page.
+          examples: ["5"]
+
+    MeetingRequest:
+      type: object
+      additionalProperties: false
+      required: [scheduled_at]
+      properties:
+        scheduled_at:
+          type: string
+          format: date-time
+          description: |
+            When the meeting takes place: RFC 3339 with an offset or `Z`. The
+            instant is stored, to the second; the offset is not. Past times are
+            accepted. Missing, `null`, or not in that format is `422`.
+          examples: ["2026-12-10T19:00:00-03:00"]
+        location:
+          type: [string, "null"]
+          description: |
+            Where the meeting takes place. Surrounding spaces are trimmed; at
+            most 200 characters, no NUL. Missing, `null`, empty, or
+            whitespace-only means no location. Admin-entered plain text: a UI
+            must render it as text, never as HTML.
+          examples: [Café Tortoni]
+
+    Meeting:
+      type: object
+      required: [id, reading_id, scheduled_at, location, created_by, created_at]
+      properties:
+        id: { type: string, examples: ["4"] }
+        reading_id:
+          type: string
+          description: Id of the reading the meeting belongs to.
+          examples: ["2"]
+        scheduled_at:
+          type: string
+          format: date-time
+          description: When the meeting takes place, in UTC.
+          examples: ["2026-12-10T22:00:00Z"]
+        location:
+          type: [string, "null"]
+          description: Where the meeting takes place, or `null` when not set. Admin-entered plain text; render as text, never as HTML.
+          examples: [Café Tortoni]
+        created_by:
+          type: string
+          description: Id of the admin who created the meeting (who may since have been removed). An edit does not change it.
+          examples: ["1"]
+        created_at: { type: string, format: date-time, examples: ["2026-11-27T18:00:00Z"] }
+
+    MeetingList:
+      type: object
+      required: [meetings]
+      properties:
+        meetings:
+          type: array
+          description: Always an array; ordered by `scheduled_at`, then id.
+          items: { $ref: "#/components/schemas/Meeting" }
+
+    Attendance:
+      type: object
+      description: An admin's confirmation that a member came to a meeting.
+      required: [id, meeting_id, user_id, user_display_name, confirmed_by, confirmed_at]
+      properties:
+        id:
+          type: string
+          description: Changes when an attendance is un-confirmed and confirmed again.
+          examples: ["42"]
+        meeting_id: { type: string, examples: ["4"] }
+        user_id:
+          type: string
+          description: Id of the member who attended (who may since have been removed).
+          examples: ["7"]
+        user_display_name:
+          type: string
+          description: |
+            Current display name of the member in `user_id`, never empty. A
+            removed member keeps their name here. It is always the attendee's
+            name, never the confirming admin's. Member-entered plain text;
+            render as text, never as HTML.
+          examples: [Ana]
+        confirmed_by:
+          type: string
+          description: Id of the admin who confirmed the attendance (who may since have been removed).
+          examples: ["1"]
+        confirmed_at: { type: string, format: date-time, examples: ["2026-12-10T23:30:00Z"] }
+
+    AttendanceList:
+      type: object
+      required: [attendances]
+      properties:
+        attendances:
+          type: array
+          description: Always an array; ordered by `user_id`.
+          items: { $ref: "#/components/schemas/Attendance" }
+
+    Profile:
+      type: object
+      description: |
+        What the club shows about a member. `level` is derived from
+        `total_xp`: everyone starts at level 1 and gains a level every 15 XP
+        (`level = 1 + floor(total_xp / 15)`), with no maximum.
+      required: [user_id, display_name, meetings_attended, total_xp, level]
+      properties:
+        user_id: { type: string, examples: ["7"] }
+        display_name:
+          type: string
+          description: Member-entered plain text; render as text, never as HTML.
+          examples: [Ana]
+        meetings_attended:
+          type: integer
+          minimum: 0
+          description: Confirmed attendances. An un-confirmed attendance no longer counts.
+          examples: [3]
+        total_xp:
+          type: integer
+          minimum: 0
+          description: All XP awards minus reversals. A JSON number, unlike ids.
+          examples: [34]
+        level:
+          type: integer
+          minimum: 1
+          examples: [3]
+
+    CommentRequest:
+      type: object
+      additionalProperties: false
+      required: [body]
+      properties:
+        body:
+          type: string
+          description: |
+            Surrounding whitespace is trimmed before storing. 1 to 5000
+            characters after trimming, counted as Unicode code points; no NUL
+            characters. Member-entered plain text: a UI must render it as
+            text, never as HTML.
+          examples: ["Loved the ending."]
+
+    Comment:
+      type: object
+      description: A member's comment on a book.
+      required: [id, book_id, user_id, author_display_name, body, created_at, edited_at]
+      properties:
+        id: { type: string, examples: ["12"] }
+        book_id: { type: string, examples: ["3"] }
+        user_id:
+          type: string
+          description: Id of the author (who may since have been removed).
+          examples: ["7"]
+        author_display_name:
+          type: string
+          description: |
+            The author's current display name, also for a removed member.
+            Member-entered plain text; render as text, never as HTML.
+          examples: [Ana]
+        body:
+          type: string
+          description: Member-entered plain text; render as text, never as HTML.
+          examples: ["Loved the ending."]
+        created_at: { type: string, format: date-time, examples: ["2026-11-30T18:00:00Z"] }
+        edited_at:
+          type: [string, "null"]
+          format: date-time
+          description: When the comment was last edited; `null` if it never was.
+          examples: ["2026-11-30T19:00:00Z"]
+
+    CommentPage:
+      type: object
+      required: [comments, next_cursor]
+      properties:
+        comments:
+          type: array
+          description: Always an array; ordered by id, oldest first.
+          items: { $ref: "#/components/schemas/Comment" }
+        next_cursor:
+          type: [string, "null"]
+          description: Pass as `cursor` for the next page; `null` on the last page.
+          examples: ["12"]
+
+    RatingRequest:
+      type: object
+      additionalProperties: false
+      required: [score]
+      properties:
+        score:
+          type: integer
+          minimum: 1
+          maximum: 10
+          description: A whole number from 1 to 10. Missing or `null` is `422`; a string or a decimal is `400`.
+          examples: [8]
+
+    RatingSummary:
+      type: object
+      description: |
+        A book's rating as shown to the caller. Ratings of removed members stay
+        stored but are not counted in `count` or `average`.
+      required: [book_id, average, count, your_score]
+      properties:
+        book_id: { type: string, examples: ["3"] }
+        average:
+          type: [number, "null"]
+          minimum: 1
+          maximum: 10
+          description: |
+            The counted scores' mean, rounded to one decimal place (half away
+            from zero); `null`, never 0, when nobody has rated. A JSON number,
+            unlike ids.
+          examples: [7.5]
+        count:
+          type: integer
+          minimum: 0
+          description: How many active members rated the book.
+          examples: [2]
+        your_score:
+          type: [integer, "null"]
+          minimum: 1
+          maximum: 10
+          description: The caller's own score; `null` if they have not rated the book.
+          examples: [8]
+
+    BookFile:
+      type: object
+      description: One downloadable file of a book. A book has at most one file per format.
+      required: [id, book_id, format, size_bytes, uploaded_by, created_at]
+      properties:
+        id: { type: string, examples: ["4"] }
+        book_id: { type: string, examples: ["12"] }
+        format: { type: string, enum: [epub, pdf, mobi], examples: ["epub"] }
+        size_bytes:
+          type: integer
+          minimum: 1
+          maximum: 52428800
+          description: The file's size in bytes. A JSON number, unlike ids.
+          examples: [734003]
+        uploaded_by:
+          type: string
+          description: The id of the admin who uploaded the current file.
+          examples: ["1"]
+        created_at:
+          type: string
+          format: date-time
+          description: When the current file was uploaded (RFC 3339, UTC); a replace updates it.
+          examples: ["2026-11-30T18:00:00Z"]
+
+    BookFileList:
+      type: object
+      required: [files]
+      properties:
+        files:
+          type: array
+          maxItems: 3
+          description: Always an array; in alphabetical order of `format`, empty when the book has no files.
+          items: { $ref: "#/components/schemas/BookFile" }
+
+    DownloadLink:
+      type: object
+      required: [url, expires_at]
+      properties:
+        url:
+          type: string
+          format: uri
+          description: |
+            A signed link to the file on the storage service. Anyone holding
+            it can download until it expires; do not store or log it.
+          examples: ["https://abc.supabase.co/storage/v1/object/sign/book-files/books/12.epub?token=...&download=Rayuela.epub"]
+        expires_at:
+          type: string
+          format: date-time
+          description: When the link stops working (RFC 3339, UTC); 60 seconds after it was created.
+          examples: ["2026-11-30T18:01:00Z"]
