@@ -1,0 +1,212 @@
+# Project Plan - Mate Literario UI
+
+> Draft for the UI project. It is meant to become `blueprint/project-plan.md`
+> in the UI's own repository, then `/overview` generates its project overview.
+> It was written from this server's `openapi.yaml` (39 operations), its project
+> overview, and its feature history up to Feature 19 (book covers).
+
+## 1. Problem - What problem are we solving?
+
+Problem: the backend records the club’s books, proposals, votes, meetings, attendance, and XP, but nobody can use it without sending HTTP requests by hand
+Main purpose: one app on every member’s phone that shows what we are reading, what’s proposed, when we meet, and lets members vote, comment, rate, and download the book
+Fun layer: make XP and levels visible, so showing up and proposing books feels rewarded
+Admin purpose: run the club from the same app: pick the next book, schedule meetings, confirm who came, manage members
+Scope: a UI for the existing API only. No new backend behavior is assumed; gaps the UI hits are listed under Features and become server features if wanted
+Design constraint: phone first. Most use is a quick check on a phone, so the important things are one or two taps away
+
+## 2. Users - Who is this for?
+
+Members: the friends in the club, mostly on phones (iPhone and Android), sometimes on a laptop
+Admins: members with `is_admin`. Same app, same screens; admin controls appear only for them
+Not for: other clubs, the general public, or anyone not signed in (only sign up and log in are public)
+
+Device reality
+
+iPhone: installs from Safari with Share -> Add to Home Screen. There is no install prompt, so the app shows a short hint
+Android: Chrome offers an install prompt; the app can show its own Install button
+Desktop: works as a normal website, installable from Chrome or Edge
+App stores: a PWA is not listed in the App Store or Play Store. "Downloading the app" means installing it from the browser. Store listing would need a native wrapper and is out of v1
+
+## 3. Features - What does v1 need?
+
+Every feature below maps to existing API operations (the `operationId` in parentheses).
+
+Accounts
+
+Sign up: email, password, display name (`signUp`)
+Log in and log out (`logIn`, `logOut`)
+Stay logged in: the token never expires, so a member logs in once per device
+Session lost: any `401` clears the stored token and returns to log in
+Current member: load who I am and whether I am an admin on start (`getCurrentMember`)
+
+Home - "Now reading"
+
+The current book: cover, title, author, reading dates (`listLibrary` with `currently_reading`)
+Next meeting: date, time, and place of the next upcoming meeting (`listMeetings` for that reading)
+Download: one tap to get the file, choosing the format when there is more than one (`listBookFiles`, `getBookFileDownloadLink`)
+Empty state: when the club is reading nothing, point to the proposed shelf
+
+Library
+
+Shelves: Proposed, Reading now, Already read (`listLibrary`). Proposals are shown as a horizontal scroll of covers; the layout of the other shelves is not designed yet
+Each entry: cover, title, author; on Proposed also the proposer’s name, pitch, vote count, and my vote
+Vote and unvote from the list with one tap, updated instantly (`voteForProposal`, `removeVote`)
+Long shelves load more as you scroll (cursor pagination)
+
+Propose a book
+
+Form: title, author, optional pitch
+Flow: add the book (`createBook`, which returns the existing book if it is already in the catalog), then propose it (`createProposal`)
+Duplicate: if the book already has an open proposal, the API counts it as my vote; the UI says so instead of showing an error
+
+Book page
+
+Cover, title, author
+Rating: the club’s average and count, my own score, and a 1 to 10 picker to set or change it (`getBookRating`, `rateBook`)
+Comments: newest first, load more, add, edit and delete my own; "edited" marker (`listComments`, `createComment`, `updateComment`, `deleteComment`)
+Files: available formats with sizes, and download (`listBookFiles`, `getBookFileDownloadLink`)
+Context: when opened from a library entry, also its proposal (votes, pitch) or its reading (dates, meetings)
+
+Meetings
+
+A reading’s meetings with date, time, and place (`listMeetings`, `getMeeting`)
+Who came to a past meeting, by name (`listAttendances`)
+
+Profile
+
+My profile: display name, level, total XP, meetings attended, and progress to the next level (`getProfile`)
+Level math (from the server): `level = 1 + floor(total_xp / 15)`; a proposal is worth 2 XP, a confirmed attendance 10 XP
+Other members’ profiles: opened by tapping a name (proposer, commenter, attendee)
+
+Admins (shown only when `is_admin`)
+
+Start a reading: pick an open proposal, or start a catalog book directly, with optional start and end dates (`startReading`)
+Finish the reading: mark it as read, with an optional end date (`finishReading`)
+Cover: paste an `https` image address, or remove it (`setBookCover`, `removeBookCover`)
+Upload a file: epub, pdf, or mobi, up to 50 MB, replacing an existing one of the same format (`uploadBookFile`)
+Meetings: create and edit date, time, and place for the current reading (`createMeeting`, `updateMeeting`)
+Attendance: confirm or un-confirm who came, from the member list (`confirmAttendance`, `unconfirmAttendance`)
+Members: list members, grant or revoke admin, remove a member, with a confirmation step for removal (`listMembers`, `grantAdmin`, `revokeAdmin`, `removeMember`)
+
+PWA
+
+Installable: manifest with name, icons, theme color, standalone display
+App shell offline: the app opens without network and shows the last loaded data where it has it, plus a clear "offline" notice
+Updates: a new version is picked up on the next open, with a small "update available - reload" prompt
+Install hint: an iPhone-specific "Add to Home Screen" explanation, shown once
+
+Not in v1
+
+Push notifications and meeting reminders
+RSVP / "I’ll attend" (listed in the server’s future ideas; needs new API)
+Doing things while offline (votes, comments) and syncing later
+An in-app book reader
+Automatic book data (cover, synopsis) from an external source
+Dark mode (open question below)
+
+## 4. Data - What are we storing?
+
+The UI stores almost nothing. The API and its database are the source of truth.
+
+On the device
+
+Session token and the current member (id, name, admin flag): in `localStorage`, so the installed app stays logged in. Cleared on log out or on any `401`
+Query cache: TanStack Query keeps fetched data in memory and refetches when stale or when the app comes back to the foreground
+App shell: the built HTML, JS, CSS, fonts, and icons, cached by the service worker
+One-time flags: "install hint seen", in `localStorage`
+
+Never stored
+
+Passwords, after the log in request
+Download links: they expire after 60 seconds and work for anyone who has them, so they are requested at tap time and used immediately
+API responses in the service worker cache: data stays in TanStack Query, so a logged-out device does not keep club data
+
+Shown but owned elsewhere
+
+Cover images: loaded straight from the address an admin pasted, used only as an image source. A broken or missing image shows a placeholder
+Book files: downloaded straight from Supabase through the signed link, not through the API
+
+Calculated in the UI
+
+Progress to next level: from `total_xp` and the 15-XP-per-level rule
+Upcoming vs past meetings: from `scheduled_at` and the device’s clock
+Local dates and times: API timestamps are UTC; shown in the device’s time zone
+
+## 5. Tech - What stack are we using?
+
+Build: Vite + React + TypeScript; a static SPA that builds to plain files
+PWA: vite-plugin-pwa, which generates the manifest and service worker
+Data: TanStack Query, for fetching, caching, and optimistic updates against the Go API
+Routing: React Router
+UI: Tailwind CSS + shadcn/ui, mobile first; lucide icons (shadcn’s default)
+API types: generated from the server’s `openapi.yaml` with openapi-typescript, so request and response types match the API. A small `fetch` wrapper adds the token and turns the error shape into one error type
+API contract: a copy of the server’s `openapi.yaml` at `api/openapi.yaml` (repo root, not `src/` or `public/`). `npm run api:types` turns it into `src/api/schema.d.ts`. Both are committed; the generated file is never edited by hand. When the server’s API changes, copy the file again, rerun the script, and commit both together
+Forms: plain controlled inputs; the server is the validator and its `422` message is shown next to the form
+Dates: the browser’s `Intl` APIs; no date library
+Tests: Vitest + React Testing Library for logic (API wrapper, level math, error mapping); a browser test harness later if wanted
+Package manager: npm
+Repository: its own GitHub repository, separate from the server
+
+Hosting
+
+Where: Render static site, next to the API (free tier, HTTPS included)
+Trigger: push to `main`, Render builds (`npm run build`) and publishes `dist/`
+SPA routing: a Render rewrite from `/*` to `/index.html`, so deep links and refreshes work
+API address: a build-time `VITE_API_URL` setting (Render’s API address in production, `http://localhost:8080` locally)
+Server side: the UI’s exact address must be in the API’s `CORS_ALLOWED_ORIGINS`, for example `https://<ui>.onrender.com,http://localhost:5173`
+Auth transport: `Authorization: Bearer <token>`, no cookies, no credentials mode (as the API reference requires)
+Environments: local (Vite dev server against the local Docker API) and production; no staging
+
+## 6. Monetize - How will this make money?
+
+It won’t. A free app for a friends’ club. No ads, payments, or analytics.
+
+## 7. UI/UX - How should this look and feel?
+
+> Reference images live in `blueprint/reference/design/`, one file per screen
+> or state, named after it (for example `library-proposed.png`). They guide the
+> look; they are not shipped with the app. Until they are in, these are the
+> structural decisions; colors, type, and visual style come from the references.
+
+Feel
+
+Warm and relaxed, like a book club over mate, not a productivity tool
+Covers carry the visual weight; text stays short
+Small moments of reward: the level and XP bar on the profile, feedback when a vote lands
+
+Layout
+
+Phone first; on wide screens the same layout centered with a max width
+Bottom tab bar. Only the Proposals tab is decided; the other tabs and their count are not decided yet
+Admin controls live on the screen they affect (a "Start reading" button on a proposal, "Confirm attendance" on a meeting). Only member management has its own screen, reached from Profile
+Sheets and dialogs slide up from the bottom for forms (propose, rate, comment, meeting)
+
+Behavior
+
+Instant feedback: votes and ratings update immediately and roll back with a message if the API refuses
+Loading: skeletons that match the content, not spinners on blank screens
+Empty states that say what to do next ("Nothing proposed yet - propose a book")
+Destructive actions (remove member, delete comment, revoke admin) ask for confirmation
+Errors: a short friendly message from the error `code`, with the request id available for reporting bugs
+
+Platform details
+
+Respect iPhone safe areas (notch and home bar) in standalone mode
+Touch targets at least 44 px
+No hover-only actions
+Test the file download on a real iPhone in installed mode, since iOS handles downloads in standalone apps differently
+
+Accessibility
+
+Readable contrast, labeled inputs and icon buttons, visible focus, works with the system text size
+
+Language
+
+Spanish (rioplatense)
+
+Reference with couple of images
+Dark mode not needed for v1
+API gaps: all of those features we can take into account, but after V1
+UI address: don't have it yet
+App name: "Mate Literario". Icon: not designed yet; use a placeholder icon for now
+
