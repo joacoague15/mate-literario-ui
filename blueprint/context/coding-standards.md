@@ -56,8 +56,22 @@
 ## Styling
 
 - Tailwind utility classes in JSX; shadcn/ui components for common controls
-- Theme tokens are CSS variables in `src/index.css` (shadcn defaults until
-  Feature 2 replaces them with the reference-image theme)
+- Theme tokens are CSS variables in `src/index.css`: the Mate Literario dark
+  palette (charcoal, periwinkle accent, Manrope). Dark is the only theme; never
+  set a `.dark` class. The shadcn tokens (`bg-background`, `bg-primary`,
+  `text-muted-foreground`, `border-input`, `ring-ring`, ...) cover common UI.
+  The project tokens cover the rest:
+  - `bg-spine-{beige,sage,periwinkle,rose,sky,butter}` with `text-spine-ink`
+    for book spines
+  - `bg-xp-fill` / `bg-xp-track` for the XP bar
+  - `text-faint` for hints and inactive tabs
+  - `bg-skeleton` / `bg-skeleton-shine` for loading skeletons
+  - `bg-backdrop` outside the app column, `bg-surface-raised`, and `bg-scrim`
+    behind sheets
+  - `text-success` / `bg-success`
+  - `max-w-app` (430 px column) and `shadow-float`
+- New UI uses these tokens, never raw hex values; add a token to
+  `src/index.css` when a new color is needed
 - Touch targets at least 44 px (`min-h-11`); shadcn's default button sizes are smaller
 - No inline styles except for truly dynamic values
 

@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Mate Literario - Propuestas (prototipo)</title>
+  <link rel="stylesheet" href="theme.css" />
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh;
+      background: var(--bg-deep); color: var(--text);
+      font-family: var(--font-sans); font-weight: var(--weight-regular);
+      line-height: var(--leading);
+    }
+    svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+
+    /* prototype chrome: view toggle + phone frame (not part of the app) */
+    .views { display: flex; gap: var(--space-2); justify-content: center; padding: var(--space-4); flex-wrap: wrap; }
+    .views button {
+      font: inherit; font-size: var(--text-sm); color: var(--text-muted); background: transparent;
+      border: var(--border-width) solid var(--border); border-radius: var(--radius-pill);
+      padding: var(--space-1) var(--space-4); cursor: pointer;
+    }
+    .views button[aria-pressed="true"] { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); }
+    .phone {
+      position: relative; width: var(--column-max); height: 860px; margin: 0 auto var(--space-7);
+      background: var(--bg); border-radius: 28px; overflow: hidden; box-shadow: var(--shadow-float);
+    }
+    .scroll { height: 100%; overflow-y: auto; padding-bottom: calc(var(--tabbar-height) + var(--space-7)); }
+
+    /* header */
+    .topbar {
+      display: grid; grid-template-columns: var(--touch) 1fr var(--touch); align-items: center;
+      padding: var(--space-4) var(--space-4) var(--space-2);
+    }
+    .topbar h1 { grid-column: 2; margin: 0; text-align: center; font-size: var(--text-sm); font-weight: var(--weight-medium); }
+    .icon-btn {
+      width: var(--touch); height: var(--touch); display: grid; place-items: center;
+      color: var(--text); background: none; border: 0; border-radius: var(--radius-pill); cursor: pointer;
+    }
+    .icon-placeholder { width: 24px; height: 24px; border: 1.5px dashed var(--text-faint); border-radius: var(--radius-pill); }
+    .icon-btn:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+
+    /* level card */
+    .level {
+      margin: var(--space-4) var(--space-5) var(--space-7);
+      border: var(--border-width) solid var(--border); border-radius: var(--radius-card);
+      padding: var(--space-4);
+      font-size: var(--text-sm); font-weight: var(--weight-light);
+    }
+    .level p { margin: 0 0 var(--space-1); }
+    .level strong { font-weight: var(--weight-bold); }
+    .xp { display: flex; align-items: center; gap: var(--space-3); margin-top: var(--space-3); }
+    .xp-bar { flex: 1; height: 20px; background: var(--xp-track); border-radius: var(--radius-pill); overflow: hidden; }
+    .xp-bar span { display: block; height: 100%; background: var(--xp-fill); border-radius: var(--radius-pill) 0 0 var(--radius-pill); }
+    .xp small { font-size: var(--text-xs); color: var(--text-muted); white-space: nowrap; }
+
+    /* the pile */
+    .pile { list-style: none; margin: 0; padding: 0 var(--space-2); display: flex; flex-direction: column; gap: var(--space-1); }
+    .spine {
+      position: relative; display: flex; align-items: center; justify-content: center;
+      width: var(--w); min-height: max(var(--h), var(--touch)); margin-left: var(--x);
+      padding: 0 var(--space-7);
+      font: inherit; font-size: var(--text-lg); font-weight: var(--weight-regular);
+      color: var(--spine-ink); border: 0; border-radius: var(--radius-spine); cursor: pointer;
+      text-align: center; line-height: 1.15;
+    }
+    .spine:active, .spine.is-pressed { filter: var(--spine-pressed); transform: translateX(6px); }
+    .spine:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+    .spine[aria-pressed="true"] { outline: 2px solid var(--spine-voted-ring); outline-offset: 3px; }
+    .votes {
+      position: absolute; right: var(--space-3); display: inline-flex; align-items: center; gap: 2px;
+      font-size: var(--text-xs); font-weight: var(--weight-bold);
+    }
+    .votes svg { width: 14px; height: 14px; stroke-width: 2.2; }
+    .spine[aria-pressed="true"] .votes {
+      background: var(--spine-ink); color: var(--accent);
+      border-radius: var(--radius-pill); padding: 1px var(--space-2);
+    }
+    .beige { background: var(--spine-beige); }
+    .sage { background: var(--spine-sage); }
+    .periwinkle { background: var(--spine-periwinkle); }
+    .rose { background: var(--spine-rose); }
+    .sky { background: var(--spine-sky); }
+    .butter { background: var(--spine-butter); }
+    .pile-end { text-align: center; color: var(--text-faint); font-size: var(--text-xs); margin: var(--space-5) 0 0; }
+
+    /* skeletons */
+    .sk { background: var(--skeleton); border-radius: var(--radius-spine); position: relative; overflow: hidden; }
+    .sk::after {
+      content: ""; position: absolute; inset: 0;
+      background: linear-gradient(90deg, transparent, var(--skeleton-shine), transparent);
+      animation: shine 1.4s infinite; transform: translateX(-100%);
+    }
+    @keyframes shine { to { transform: translateX(100%); } }
+    .level-sk { margin: var(--space-4) var(--space-5) var(--space-7); height: 112px; border-radius: var(--radius-card); }
+    .pile-sk { display: flex; flex-direction: column; gap: var(--space-1); padding: 0 var(--space-2); }
+    .pile-sk .sk { width: var(--w); height: var(--h); margin-left: var(--x); }
+
+    /* empty */
+    .empty { text-align: center; padding: var(--space-6) var(--space-6) 0; }
+    .empty-shelf { display: flex; justify-content: center; align-items: flex-end; gap: 3px; height: 72px; border-bottom: 2px solid var(--border); width: 160px; margin: 0 auto var(--space-5); }
+    .empty-shelf i { display: block; width: 14px; border: 1.5px dashed var(--text-faint); border-bottom: 0; border-radius: var(--radius-spine) var(--radius-spine) 0 0; }
+    .empty h2 { margin: 0 0 var(--space-2); font-size: var(--text-lg); font-weight: var(--weight-medium); }
+    .empty p { margin: 0 0 var(--space-5); color: var(--text-muted); font-size: var(--text-sm); }
+    .primary {
+      height: var(--input-height); padding: 0 var(--space-6);
+      font: inherit; font-size: var(--text-base); font-weight: var(--weight-medium);
+      color: var(--accent-ink); background: var(--accent); border: 0; border-radius: var(--radius-pill); cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
+    }
+    .primary:hover { background: var(--accent-hover); }
+    .primary:active { background: var(--accent-pressed); }
+
+    /* floating propose button */
+    .fab { position: absolute; right: var(--space-5); bottom: calc(var(--tabbar-height) + var(--space-4)); box-shadow: var(--shadow-float); }
+
+    /* tab bar */
+    .tabbar {
+      position: absolute; left: 0; right: 0; bottom: 0; height: var(--tabbar-height);
+      display: flex; background: var(--surface); border-top: var(--border-width) solid var(--surface-raised);
+    }
+    .tab {
+      flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+      font-size: var(--text-xs); color: var(--text-faint); text-decoration: none;
+    }
+    .tab[aria-current="page"] { color: var(--accent); font-weight: var(--weight-bold); }
+
+    /* view switching: hide what the current view doesn't list */
+    body[data-view="list"] [data-only]:not([data-only~="list"]),
+    body[data-view="loading"] [data-only]:not([data-only~="loading"]),
+    body[data-view="empty"] [data-only]:not([data-only~="empty"]) { display: none; }
+  </style>
+</head>
+<body data-view="list">
+  <nav class="views" aria-label="Estados del prototipo">
+    <button data-view="list" aria-pressed="true">Pila</button>
+    <button data-view="loading" aria-pressed="false">Cargando</button>
+    <button data-view="empty" aria-pressed="false">Vacío</button>
+  </nav>
+
+  <main class="phone">
+    <div class="scroll">
+      <header class="topbar">
+        <h1>Mate Literario</h1>
+        <button class="icon-btn" aria-label="Mi perfil">
+          <span class="icon-placeholder" aria-hidden="true"></span><!-- mate icon PNG goes here -->
+        </button>
+      </header>
+
+      <section class="level" aria-label="Tu nivel" data-only="list empty">
+        <p>Nivel actual: <strong>2</strong></p>
+        <p>Próximo nivel: 3 · te faltan 5 pt</p>
+        <div class="xp">
+          <div class="xp-bar" role="progressbar" aria-label="Progreso al nivel 3" aria-valuemin="0" aria-valuemax="15" aria-valuenow="10"><span style="width: 66.6%"></span></div>
+          <small>10 / 15 pt</small>
+        </div>
+      </section>
+
+      <ol class="pile" aria-label="Libros propuestos" data-only="list">
+        <li><button class="spine beige" style="--w:86%;--x:6%;--h:40px" aria-pressed="false" aria-label="Como bestias, 2 votos">Como bestias<span class="votes"><svg viewBox="0 0 24 24"><path d="m6 15 6-6 6 6" /></svg>2</span></button></li>
+        <li><button class="spine sage" style="--w:88%;--x:9%;--h:56px" aria-pressed="false" aria-label="Cadáver exquisito, 5 votos">Cadáver exquisito<span class="votes"><svg viewBox="0 0 24 24"><path d="m6 15 6-6 6 6" /></svg>5</span></button></li>
+        <li><button class="spine periwinkle" style="--w:87%;--x:6%;--h:54px" aria-pressed="true" aria-label="Mi planta de naranja lima, 4 votos, votaste">Mi planta de naranja lima<span class="votes"><svg viewBox="0 0 24 24"><path d="m5 12 5 5 9-10" /></svg>4</span></button></li>
+        <li><button class="spine rose" style="--w:76%;--x:12%;--h:40px" aria-pressed="false" aria-label="Sputnik, mi amor, 1 voto">Sputnik, mi amor<span class="votes"><svg viewBox="0 0 24 24"><path d="m6 15 6-6 6 6" /></svg>1</span></button></li>
+        <li><button class="spine sky" style="--w:88%;--x:0%;--h:32px" aria-pressed="false" aria-label="Variaciones en rojo, 0 votos">Variaciones en rojo<span class="votes"><svg viewBox="0 0 24 24"><path d="m6 15 6-6 6 6" /></svg>0</span></button></li>
+        <li><button class="spine butter" style="--w:84%;--x:15%;--h:74px" aria-pressed="false" aria-label="Boquitas pintadas, 3 votos">Boquitas pintadas<span class="votes"><svg viewBox="0 0 24 24"><path d="m6 15 6-6 6 6" /></svg>3</span></button></li>
+        <li><button class="spine beige" style="--w:87%;--x:0%;--h:40px" aria-pressed="false" aria-label="Rabia, 2 votos">Rabia<span class="votes"><svg viewBox="0 0 24 24"><path d="m6 15 6-6 6 6" /></svg>2</span></button></li>
+        <li><button class="spine sage is-pressed" style="--w:86%;--x:8%;--h:54px" aria-pressed="true" aria-label="El alquimista, 6 votos, votaste">El alquimista<span class="votes"><svg viewBox="0 0 24 24"><path d="m5 12 5 5 9-10" /></svg>6</span></button></li>
+        <li><button class="spine periwinkle" style="--w:87%;--x:6%;--h:52px" aria-pressed="false" aria-label="Kentukis, 1 voto">Kentukis<span class="votes"><svg viewBox="0 0 24 24"><path d="m6 15 6-6 6 6" /></svg>1</span></button></li>
+        <li><button class="spine rose" style="--w:81%;--x:10%;--h:40px" aria-pressed="false" aria-label="Mendel el de los libros, 0 votos">Mendel el de los libros<span class="votes"><svg viewBox="0 0 24 24"><path d="m6 15 6-6 6 6" /></svg>0</span></button></li>
+        <li><button class="spine sky" style="--w:85%;--x:2%;--h:38px" aria-pressed="false" aria-label="La uruguaya, 2 votos">La uruguaya<span class="votes"><svg viewBox="0 0 24 24"><path d="m6 15 6-6 6 6" /></svg>2</span></button></li>
+      </ol>
+      <p class="pile-end" data-only="list">Cargando más propuestas…</p>
+
+      <div data-only="loading" aria-busy="true" aria-label="Cargando propuestas">
+        <div class="sk level-sk"></div>
+        <div class="pile-sk">
+          <div class="sk" style="--w:86%;--x:6%;--h:40px"></div>
+          <div class="sk" style="--w:88%;--x:9%;--h:56px"></div>
+          <div class="sk" style="--w:87%;--x:4%;--h:52px"></div>
+          <div class="sk" style="--w:76%;--x:12%;--h:40px"></div>
+          <div class="sk" style="--w:88%;--x:0%;--h:32px"></div>
+          <div class="sk" style="--w:84%;--x:15%;--h:70px"></div>
+          <div class="sk" style="--w:87%;--x:2%;--h:40px"></div>
+        </div>
+      </div>
+
+      <section class="empty" data-only="empty">
+        <div class="empty-shelf" aria-hidden="true"><i style="height:48px"></i><i style="height:60px"></i><i style="height:40px"></i></div>
+        <h2>Todavía no hay propuestas</h2>
+        <p>Proponé el primer libro y sumás 2 pt. Los demás lo votan desde acá.</p>
+        <button class="primary">
+          <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>Proponer un libro
+        </button>
+      </section>
+    </div>
+
+    <button class="primary fab" data-only="list loading">
+      <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>Proponer
+    </button>
+
+    <nav class="tabbar" aria-label="Secciones">
+      <a class="tab" href="#"><svg viewBox="0 0 24 24"><path d="M4 11 12 4l8 7v9h-5v-6h-6v6H4z" /></svg>Inicio</a>
+      <a class="tab" href="#" aria-current="page"><svg viewBox="0 0 24 24"><path d="M4 19h16M6 19V8h3v11M10 19V5h3v14M15 19l-1-10 3-.5 1.5 10.5" /></svg>Propuestas</a>
+      <a class="tab" href="#"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" /><path d="M4 21c1-4 4-6 8-6s7 2 8 6" /></svg>Perfil</a>
+    </nav>
+
+  </main>
+
+  <script>
+    document.querySelectorAll(".views button").forEach((b) =>
+      b.addEventListener("click", () => {
+        document.body.dataset.view = b.dataset.view;
+        document.querySelectorAll(".views button").forEach((x) => x.setAttribute("aria-pressed", x === b));
+      })
+    );
+    const start = document.querySelector(`.views button[data-view="${location.hash.slice(1)}"]`);
+    if (start) start.click();
+  </script>
+</body>
+</html>
