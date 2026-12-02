@@ -104,3 +104,26 @@ Browser testing is also opt-in. Run `/tests browser` or `$tests browser` to add
 or normalize a browser harness and document its exact command as `Browser
 tests`. Check and Continuous Mode can then reuse it without installing tooling
 mid-feature.
+
+## Deployment
+
+- **Site:** https://mate-literario-ui.onrender.com (a Render static site).
+- **API:** https://mate-literario-server.onrender.com.
+- **Deploy trigger:** every push to `main` on GitHub
+  (`joacoague15/mate-literario-ui`) builds and publishes the site. Merging
+  locally deploys nothing until `main` is pushed.
+- **Render settings** (set in the dashboard; the repository has no `render.yaml`):
+  - Build Command: `npm ci && npm run build`
+  - Publish Directory: `dist`
+  - Redirects/Rewrites: Source `/*`, Destination `/index.html`, Action
+    **Rewrite**, so deep links and refreshes reach React Router. A Redirect
+    would change the address and break deep links.
+  - Environment: `VITE_API_URL=https://mate-literario-server.onrender.com`
+    (no trailing slash) and `NODE_VERSION=22`. Vite 8 needs Node 22.12+.
+- `VITE_` values are public and baked into the bundle at build time. Never put
+  a secret in one. Changing one in Render needs a redeploy to take effect.
+- **CORS:** the server's `CORS_ALLOWED_ORIGINS` must list the exact UI origin
+  `https://mate-literario-ui.onrender.com` (no trailing slash) plus
+  `http://localhost:5173`, comma-separated.
+- **Environments:** local (`npm run dev` against the API in `VITE_API_URL`) and
+  production. There is no staging.
