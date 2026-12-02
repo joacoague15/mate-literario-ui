@@ -1,6 +1,6 @@
 # Mate Literario - Project Overview
 
-<!-- blueprint:source-hash 01dceae76d6f6dfd64ccef6aaa7c3ef47673514acff19e9900d2c6fde4edafe8 -->
+<!-- blueprint:source-hash a9cfb9a411244364239a1c18c66d950d703cefee1f227c4c8845a19176ccba04 -->
 
 > "Mate Literario": a phone-first installable web app (PWA) for a friends' book club. Members see what the club is reading, propose and vote on books, meet, and earn XP. It is a UI for the existing Mate Literario Go API.
 

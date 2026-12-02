@@ -94,6 +94,16 @@
   `dangerouslySetInnerHTML`)
 - Never put secrets in client code; only `VITE_`-prefixed env vars reach the
   browser bundle and they are public
+- Routes: `/login` and `/signup` are the only public screens (wrapped by
+  `RedirectIfSignedIn`); every other app route goes under the `RequireSession`
+  layout route in `src/App.tsx`, which sends a visitor without a session to
+  `/login` and returns them to the requested path after log in
+- Session: `src/lib/session.ts` stores the token plus the member's `id`,
+  `display_name`, and `is_admin` in `localStorage` (`useSession()` in React,
+  `getSession()` elsewhere). Pass `getSession()?.token` to `apiFetch` for
+  authenticated calls. Only a `401` `unauthenticated` ends the session, through
+  `endSession()` in `src/lib/query-client.ts`, which also clears the query
+  cache. A `401` `invalid_credentials` is a log in form error
 
 ## Error Handling
 

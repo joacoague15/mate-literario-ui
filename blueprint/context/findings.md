@@ -23,4 +23,11 @@ The ring is visible (see the /implement screenshots), but weak. The spec left
 on charcoal) instead of `/50`. The same applies to the `outline-ring/50` default in
 `src/index.css:104` for elements without their own focus style. No current
 requirement is lost.
-**Resolution:**
+**Resolution:** Re-examined 2026-12-02 by the independent review of
+`de18729` (scope: current; all lenses). Still open. The Feature 3 buttons
+(`SubmitButton` in `src/components/auth/AuthFormParts.tsx` and "Cerrar sesión"
+in `src/pages/HomePage.tsx`) pass `focus-visible:ring-ring`, which `cn` merges
+over the `/50` default, and the new auth inputs and link use the full-strength
+ring. The shared default at `src/components/ui/button.tsx:7` and
+`outline-ring/50` at `src/index.css:104` are unchanged, so other buttons and
+elements still get the weak ring.
