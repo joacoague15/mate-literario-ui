@@ -87,10 +87,13 @@ Vite + React + TypeScript, using npm.
 - Build: `npm run build` (runs `tsc -b` typecheck, then `vite build` to `dist/`)
 - Preview built app: `npm run preview`
 - Lint: `npm run lint` (oxlint)
+- Test: `npm run test` (Vitest, single run)
 
-No test command is configured yet, so tests are not a gate. Run `/tests` or
-`$tests` to add a unit test runner and update this section with the real test
-commands.
+Setup: copy `.env.example` to `.env.local` so `VITE_API_URL` points at the
+local API (`http://localhost:8080`).
+
+Tests gate logic-bearing steps: in-scope logic ships with a passing test, and
+`npm run test` must be green before a step is approved or work is completed.
 
 Browser testing is also opt-in. Run `/tests browser` or `$tests browser` to add
 or normalize a browser harness and document its exact command as `Browser
