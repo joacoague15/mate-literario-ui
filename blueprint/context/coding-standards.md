@@ -65,12 +65,19 @@
 
 - The backend is the separate Mate Literario Go API; its base URL comes from
   `getApiUrl()` in `src/config.ts` (`VITE_API_URL`, validated)
-
-> TODO: the API client (generated types, fetch wrapper, TanStack Query)
-> arrives in Feature 1b.
-
-- Treat every server response as untrusted input at the boundary: check its
-  shape before use
+- Call the API only through `apiFetch` in `src/api/client.ts`. It adds the
+  bearer token when given one and never uses cookies or credentials mode
+- Take request and response types from the generated `src/api/schema.d.ts`
+  (`components["schemas"][...]`); never hand-write duplicates. Regenerate it
+  with `npm run api:types`, never edit it by hand
+- Every failure is an `ApiError` with `status`, `code`, `message`, and
+  `requestId`. Branch on `code` (the API's codes plus the client-only
+  `network_error` and `invalid_response`), never on message text
+- Server state lives in TanStack Query (`queryClient` in
+  `src/lib/query-client.ts`); 4xx errors are never retried
+- Error bodies are shape-checked into `ApiError`. Success bodies rely on the
+  generated types and are rendered only as React text (never
+  `dangerouslySetInnerHTML`)
 - Never put secrets in client code; only `VITE_`-prefixed env vars reach the
   browser bundle and they are public
 

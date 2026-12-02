@@ -1,6 +1,6 @@
 - [ ] 1. **Foundation** - a deployed, empty app that can talk to the API
     - [x] 1a. **Project setup** - Vite + React + TypeScript, Tailwind, shadcn/ui, React Router, Vitest, and the `VITE_API_URL` setting
-    - [ ] 1b. **API client** - types generated from the server's openapi.yaml, a fetch wrapper that adds the token and reads the one error shape, and TanStack Query
+    - [x] 1b. **API client** - types generated from the server's openapi.yaml, a fetch wrapper that adds the token and reads the one error shape, and TanStack Query
     - [ ] 1c. **Deploy** - Render static site with the SPA rewrite, its address added to the API's CORS setting, and a check that the live site reaches the live API
 - [ ] 2. **Look and feel** - colors, type, and spacing from the reference images as the Tailwind and shadcn theme
 - [ ] 3. **Accounts** - sign up, log in, log out, stay logged in, and return to log in when the session is lost, auth_page.png as reference

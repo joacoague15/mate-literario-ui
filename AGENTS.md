@@ -88,9 +88,14 @@ Vite + React + TypeScript, using npm.
 - Preview built app: `npm run preview`
 - Lint: `npm run lint` (oxlint)
 - Test: `npm run test` (Vitest, single run)
+- API types: `npm run api:types` (regenerates `src/api/schema.d.ts` from
+  `api/openapi.yaml`; downloads a pinned openapi-typescript on first use). After
+  copying a new `openapi.yaml` from the server into `api/`, regenerate and commit
+  both files together. Never edit the generated file by hand.
 
 Setup: copy `.env.example` to `.env.local` so `VITE_API_URL` points at the
-local API (`http://localhost:8080`).
+local API (`http://localhost:8080`). The API must list `http://localhost:5173`
+in its `CORS_ALLOWED_ORIGINS` for the browser to read its responses.
 
 Tests gate logic-bearing steps: in-scope logic ships with a passing test, and
 `npm run test` must be green before a step is approved or work is completed.
