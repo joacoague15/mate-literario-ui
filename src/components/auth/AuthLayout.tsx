@@ -7,7 +7,7 @@ interface AuthLayoutProps {
 
 export function AuthLayout({ title, children }: AuthLayoutProps) {
   return (
-    <main className="mx-auto flex min-h-svh w-full max-w-app flex-col px-6 pt-8 pb-6">
+    <main className="flex flex-1 flex-col px-6 pt-8 pb-6">
       <section className="rounded-lg border border-input px-4 py-6 text-center">
         {/* Placeholder until the hand-drawn illustration PNG is supplied. */}
         <div

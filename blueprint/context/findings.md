@@ -7,27 +7,48 @@
 > finding is `open` or `fixed`, then archives resolved findings with the work
 > and resets this file.
 
-### F-03 [P3] open - Button focus ring is below 3:1 contrast on the new charcoal background
+### F-04 [P3] open - Faint 12 px text is below 4.5:1 on the tab bar and in the error reference line
 
-**File:** src/components/ui/button.tsx:7
-**Found:** 2026-12-02 by /audit (scope: current; lens: quality)
-**Why it matters:** The shadcn button draws its keyboard focus indicator as
-`focus-visible:ring-3 focus-visible:ring-ring/50`. With `--ring: #a3a9ff` at 50%
-over `--background: #2b2b2b`, the ring blends to about `#676a95`. That is roughly
-2.75:1 against the page, below the 3:1 that WCAG 1.4.11 asks of focus
-indicators. The project overview requires readable contrast and visible focus.
-The ring is visible (see the /implement screenshots), but weak. The spec left
-`button.tsx` out of scope, so this is a follow-up, not a Feature 2 defect.
-**Suggested fix:** In Feature 3 (Accounts), when its buttons get the pill and
-52 px styling, use the full-strength ring (`focus-visible:ring-ring`, about 6.5:1
-on charcoal) instead of `/50`. The same applies to the `outline-ring/50` default in
-`src/index.css:104` for elements without their own focus style. No current
-requirement is lost.
-**Resolution:** Re-examined 2026-12-02 by the independent review of
-`de18729` (scope: current; all lenses). Still open. The Feature 3 buttons
-(`SubmitButton` in `src/components/auth/AuthFormParts.tsx` and "Cerrar sesión"
-in `src/pages/HomePage.tsx`) pass `focus-visible:ring-ring`, which `cn` merges
-over the `/50` default, and the new auth inputs and link use the full-strength
-ring. The shared default at `src/components/ui/button.tsx:7` and
-`outline-ring/50` at `src/index.css:104` are unchanged, so other buttons and
-elements still get the weak ring.
+**File:** src/components/shell/TabBar.tsx:26
+**Found:** 2026-12-02 by /audit independent (scope: current; lens: quality)
+**Why it matters:** The project overview requires readable contrast. Inactive
+tab labels are `text-xs` (12 px) `text-faint` (`#949494`) on the tab bar's
+`bg-popover` (`#333333`): about 4.17:1, below the WCAG 1.4.3 minimum of 4.5:1
+for normal text. The prototype's 4.6:1 note for `--text-faint` holds only on
+`--bg` (`#2b2b2b`), not on the `--surface` tab bar. The same token in
+`src/components/states/ErrorState.tsx:15` puts the 12 px "Referencia" line on
+`bg-destructive/10` over charcoal (about `#403534`): about 3.90:1. Both uses
+follow the approved spec and prototype, so the code matches its design; the
+token pairing is what falls short.
+**Suggested fix:** Needs a design decision from the user. For the tab bar,
+lighten `--faint` slightly (`#9e9e9e` gives about 4.7:1 on `#333333`; check it
+still reads as "faint" next to `text-muted-foreground`). For the reference
+line, use `text-muted-foreground` (`#bdbdbd`, about 6.3:1 on the error box),
+since `#9e9e9e` there is still about 4.4:1. No current requirement is lost.
+**Resolution:** Re-examined 2026-12-02 by /audit (scope: current; all lenses)
+at `86ee043`. Still open: recomputed with the WCAG formula, `#949494` on
+`#333333` is 4.17:1 and on the error box (`#403534`) is 3.90:1. Awaiting the
+user's color decision.
+
+### F-05 [P3] open - Logging out from Perfil sends the next log in back to Perfil
+
+**File:** src/pages/ProfilePage.tsx:16
+**Found:** 2026-12-02 by /audit independent (scope: current; lens: quality)
+**Why it matters:** "Cerrar sesión" moved from `/` to `/profile`. Its
+`onSettled: endSession` clears the session while `/profile` is mounted, so
+`RequireSession` (`src/components/auth/RequireSession.tsx:13`) redirects to
+`/login` with `state.from = '/profile'`, and after the next log in
+`RedirectIfSignedIn` sends the member (or whoever logs in next on that device)
+to Perfil instead of Inicio. In Feature 3 the button lived on `/`, so a log in
+after log out landed on Inicio. The return-after-log-in rule exists for a guard
+redirect or a lost session, not an explicit log out. Low impact: the next member
+sees only their own profile.
+**Suggested fix:** Needs the user's call on whether landing on Perfil is
+acceptable. If not, navigate to `/login` without a `from` state when logout
+settles (for example `navigate('/login', { replace: true })` alongside
+`endSession`), and re-check the log out done-when. No current requirement is
+lost.
+**Resolution:** Re-examined 2026-12-02 by /audit (scope: current; all lenses)
+at `86ee043`. Still open: `ProfilePage` logout settles with `endSession` while
+`/profile` is mounted, so `RequireSession` stores `from: "/profile"` and
+`returnPath` sends the next log in there. Awaiting the user's call.

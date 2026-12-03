@@ -2,25 +2,45 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { createBrowserRouter, RouterProvider } from 'react-router'
 import { RedirectIfSignedIn } from '@/components/auth/RedirectIfSignedIn'
 import { RequireSession } from '@/components/auth/RequireSession'
+import { AppFrame } from '@/components/shell/AppFrame'
+import { AppShell } from '@/components/shell/AppShell'
+import { RouteErrorPage } from '@/components/shell/RouteErrorPage'
 import { queryClient } from '@/lib/query-client'
 import { HomePage } from '@/pages/HomePage'
 import { LoginPage } from '@/pages/LoginPage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
+import { ProfilePage } from '@/pages/ProfilePage'
+import { ProposalsPage } from '@/pages/ProposalsPage'
 import { SignUpPage } from '@/pages/SignUpPage'
 
 const router = createBrowserRouter([
   {
-    element: <RedirectIfSignedIn />,
+    element: <AppFrame />,
+    errorElement: <RouteErrorPage />,
     children: [
-      { path: '/login', element: <LoginPage /> },
-      { path: '/signup', element: <SignUpPage /> },
+      {
+        element: <RedirectIfSignedIn />,
+        children: [
+          { path: '/login', element: <LoginPage /> },
+          { path: '/signup', element: <SignUpPage /> },
+        ],
+      },
+      {
+        element: <RequireSession />,
+        children: [
+          {
+            element: <AppShell />,
+            children: [
+              { path: '/', element: <HomePage /> },
+              { path: '/proposals', element: <ProposalsPage /> },
+              { path: '/profile', element: <ProfilePage /> },
+            ],
+          },
+        ],
+      },
+      { path: '*', element: <NotFoundPage /> },
     ],
   },
-  {
-    element: <RequireSession />,
-    children: [{ path: '/', element: <HomePage /> }],
-  },
-  { path: '*', element: <NotFoundPage /> },
 ])
 
 function App() {

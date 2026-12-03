@@ -59,6 +59,20 @@
     --radius-4xl: calc(var(--radius) * 2.6);
 }
 
+/* Skeleton shine, from the prototype's .sk::after. */
+@theme {
+    --animate-shine: shine 1.4s infinite;
+
+    @keyframes shine {
+        from {
+            translate: -100% 0;
+        }
+        to {
+            translate: 100% 0;
+        }
+    }
+}
+
 /* Mate Literario palette, from the approved prototype (prototypes/theme.css). */
 :root {
     --background: #2b2b2b;
@@ -101,10 +115,10 @@
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border outline-ring;
     }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-backdrop text-foreground;
     }
   html {
     @apply font-sans;

@@ -98,6 +98,15 @@
   `RedirectIfSignedIn`); every other app route goes under the `RequireSession`
   layout route in `src/App.tsx`, which sends a visitor without a session to
   `/login` and returns them to the requested path after log in
+- Shell: every route renders inside `AppFrame` (the centered `max-w-app`
+  column with safe-area padding). Signed-in screens go under `AppShell`, which
+  adds the bottom `TabBar` (Inicio `/`, Propuestas `/proposals`, Perfil
+  `/profile`); add a tab with one entry in its `TABS` constant. Pages fill the
+  column with `flex-1` rather than their own `min-h-svh` or `max-w-*`
+- Async UI: show `Skeleton` (content-shaped, never a spinner), `EmptyState`,
+  and `ErrorState` from `src/components/states/`. User-facing error text comes
+  from `apiErrorMessage` / `errorReference` in `src/lib/error-messages.ts`;
+  add a message there when a feature meets a new code
 - Session: `src/lib/session.ts` stores the token plus the member's `id`,
   `display_name`, and `is_admin` in `localStorage` (`useSession()` in React,
   `getSession()` elsewhere). Pass `getSession()?.token` to `apiFetch` for

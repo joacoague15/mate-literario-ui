@@ -177,7 +177,7 @@ Small moments of reward: the level and XP bar on the profile, feedback when a vo
 Layout
 
 Phone first; on wide screens the same layout centered with a max width
-Bottom tab bar. Only the Proposals tab is decided; the other tabs and their count are not decided yet
+Bottom tab bar. Inicio, Propuestas, and Perfil tabs are decided; more tabs, if any, are not decided yet
 Admin controls live on the screen they affect (a "Start reading" button on a proposal, "Confirm attendance" on a meeting). Only member management has its own screen, reached from Profile
 Sheets and dialogs slide up from the bottom for forms (propose, rate, comment, meeting)
 

@@ -1,4 +1,5 @@
 import { ApiError } from '@/api/client'
+import { apiErrorMessage, errorReference } from '@/lib/error-messages'
 
 export type FieldName = 'display_name' | 'email' | 'password'
 export type FieldErrors = Partial<Record<FieldName, string>>
@@ -26,23 +27,13 @@ const VALIDATION_MESSAGES: Record<AuthFormKind, string> = {
   signup: 'Revisá los datos: el mail tiene que ser válido, el nombre puede tener hasta 60 caracteres y la contraseña hasta 72.',
 }
 
+/** The shared messages, except a 422, which names this form's own rules. */
 export function authErrorMessage(error: unknown, form: AuthFormKind): string {
-  if (error instanceof ApiError) {
-    switch (error.code) {
-      case 'invalid_credentials':
-        return 'El mail o la contraseña no coinciden. Revisalos y probá de nuevo.'
-      case 'email_taken':
-        return 'Ya hay una cuenta con ese mail. Probá ingresar.'
-      case 'validation_failed':
-        return VALIDATION_MESSAGES[form]
-      case 'network_error':
-        return 'No pudimos conectar con el servidor. Revisá tu conexión y probá de nuevo.'
-    }
-    if (error.requestId) {
-      return `Algo salió mal. Probá de nuevo en un rato. Referencia: ${error.requestId}`
-    }
+  if (error instanceof ApiError && error.code === 'validation_failed') {
+    return VALIDATION_MESSAGES[form]
   }
-  return 'Algo salió mal. Probá de nuevo en un rato.'
+  const reference = errorReference(error)
+  return reference ? `${apiErrorMessage(error)} ${reference}` : apiErrorMessage(error)
 }
 
 /** Where to go after log in: the remembered in-app path, never another origin. */
