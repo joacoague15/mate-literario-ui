@@ -52,3 +52,24 @@ lost.
 at `86ee043`. Still open: `ProfilePage` logout settles with `endSession` while
 `/profile` is mounted, so `RequireSession` stores `from: "/profile"` and
 `returnPath` sends the next log in there. Awaiting the user's call.
+
+### F-06 [P3] open - Scrolling to the pile end during a background refetch cancels the refresh
+
+**File:** src/components/proposals/ProposalPile.tsx:56
+**Found:** 2026-12-03 by /audit (scope: current; lens: performance)
+**Why it matters:** The observer calls `fetchNextPage()` whenever the sentinel
+enters view with `hasNextPage` and no next-page fetch running. It does not check
+for a background refetch. When the app returns to the foreground, or the tab
+remounts with stale data, TanStack refetches every loaded page. If the member
+scrolls the sentinel into view at that moment, `fetchNextPage` uses its default
+`cancelRefetch: true` and cancels the refresh, so vote counts and new or closed
+proposals stay outdated until the next refetch. TanStack's own
+`useInfiniteQuery` docs (`node_modules/@tanstack/react-query/build/modern/useInfiniteQuery.d.ts:16`)
+warn about this and recommend the guard `hasNextPage && !isFetching`. The
+impact is low: the data is only stale, never wrong or lost, and the spec's
+load-more contract still holds.
+**Suggested fix:** Pass `isFetching` from `ProposalsPage` into `PileEnd`. Skip
+observing while it is true, and add it to the effect's dependencies so
+the observer re-arms, firing a fresh initial entry, once the refetch ends. Nothing
+needs deleting, and no current requirement is lost.
+**Resolution:**
