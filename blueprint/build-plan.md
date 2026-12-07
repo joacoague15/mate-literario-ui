@@ -5,4 +5,7 @@
 - [x] 2. **Look and feel** - colors, type, and spacing from the reference images as the Tailwind and shadcn theme
 - [x] 3. **Accounts** - sign up, log in, log out, stay logged in, and return to log in when the session is lost, auth_page.png as reference
 - [x] 4. **App shell** - bottom tab bar, page layout with safe areas, and shared loading, empty, and error states with friendly messages per error code
-- [x] 5. **Library of proposals** - the proposal horizontal scroll with covers, loading more as you scroll, image proposal_screen as reference
+- [x] 5. **Library of proposals** - the proposals as a pile of book spines with vote counts, loading more as you scroll, image proposal_screen as reference
+- [ ] 6. **Propose a book** - "Proponer" button and empty-state action open a form: book name and author (required), cover URL (admins only); an existing open proposal counts as my vote
+- [ ] 7. **Proposal page** - tapping a spine opens the proposal: cover (placeholder when missing), book, author, reading date, rating (5 stars, half steps) with the average, "Dejar review", and every member's review with their stars, single_proposal_screen.png as reference
+- [ ] 8. **Leave a review** - "Dejar review" opens a screen to set my rating (half star = 1 point) and write my review; if I already left one, it opens filled in and saves as an edit

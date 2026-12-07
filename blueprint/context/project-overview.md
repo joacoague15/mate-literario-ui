@@ -1,14 +1,14 @@
 # Mate Literario - Project Overview
 
-<!-- blueprint:source-hash 6efc998877be4c0d997d0276050e463c0cfadb613841ad3fb7b4361dc40f1b20 -->
+<!-- blueprint:source-hash 699016f4172e7110675b2e940bf2bdbfa356d1385ed3ee7534ee5d52be3e97f9 -->
 
-> "Mate Literario": a phone-first installable web app (PWA) for a friends' book club. Members see what the club is reading, propose and vote on books, meet, and earn XP. It is a UI for the existing Mate Literario Go API.
+> "Mate Literario": a phone-first installable web app (PWA) for a friends' book club. Members see what the club is reading, propose books, review them, meet, and earn XP. It is a UI for the Mate Literario Go API.
 
 ## Problem
 
-The backend already records the club's books, proposals, votes, meetings, attendance, and XP, but nobody can use it without sending HTTP requests by hand. This app puts it on every member's phone: what we read, what's proposed, when we meet, and voting, commenting, rating, and downloading the book in one or two taps. Visible XP and levels make showing up and proposing books feel rewarded. Admins run the club from the same app.
+The backend already records the club's books, proposals, votes, ratings, reviews, meetings, attendance, and XP, but nobody can use it without sending HTTP requests by hand. This app puts it on every member's phone: what we read, what's proposed, when we meet, and proposing, voting, reviewing, and downloading the book in one or two taps. Visible XP and levels make showing up and proposing books feel rewarded. Admins run the club from the same app.
 
-Scope: a UI for the existing API only. No new backend behavior is assumed. API gaps the UI runs into are handled after v1.
+Scope: a UI for the API. Gaps the UI runs into become server features in the server repository; the changed `openapi.yaml` is then copied into `api/`.
 
 ## Users
 
@@ -29,89 +29,121 @@ Device reality:
 Build plan order (from `build-plan.md`):
 
 1. **Foundation** - a deployed, empty app that can talk to the API.
-   - 1a. **Project setup** - Tailwind, shadcn/ui, React Router, Vitest, and `VITE_API_URL` on the existing Vite + React + TS app.
-   - 1b. **API client** - openapi-typescript types, a `fetch` wrapper (token + single error type), and TanStack Query.
-   - 1c. **Deploy** - Render static site with the SPA rewrite, UI address added to the API's CORS setting, and a check that the live UI reaches the live API.
+   - 1a. **Project setup** - Vite + React + TS, Tailwind, shadcn/ui, React Router, Vitest, `VITE_API_URL`.
+   - 1b. **API client** - openapi-typescript types, a `fetch` wrapper (token + single error type), TanStack Query.
+   - 1c. **Deploy** - Render static site with the SPA rewrite, UI address in the API's CORS setting, live check.
 2. **Look and feel** - colors, type, and spacing from the reference images as the Tailwind and shadcn theme.
-3. **Accounts** - sign up, log in, log out, stay logged in, and return to log in on `401`. Reference: `auth_page.png`.
-4. **App shell** - bottom tab bar, page layout with safe areas, and shared loading, empty, and error states with friendly messages per error code.
-5. **Library of proposals** - horizontal scroll of proposals with covers, loading more as you scroll. Reference: `proposal_screen.png`. **Headline feature** of the current list.
+3. **Accounts** - sign up, log in, log out, stay logged in, back to log in on `401`. Reference: `auth_page.png`.
+4. **App shell** - bottom tab bar (Inicio, Propuestas, Perfil), safe areas, shared loading/empty/error states with friendly messages per error code.
+5. **Library of proposals** - the open proposals as a pile of book spines with vote counts, loading more as you scroll. Reference: `proposal_screen.png`.
+6. **Propose a book** - "Proponer" button and the empty pile's action open a form: book name and author (required), cover URL (admins only); an existing open proposal counts as my vote.
+7. **Proposal page** - tapping a spine opens it: cover, book, author, reading date, rating (5 stars, half steps) with the average, "Dejar review", and every member's review with stars. Reference: `single_proposal_screen.png`.
+8. **Leave a review** - "Dejar review" opens a screen to set my rating (half star = 1 point) and write my review; an existing review opens filled in and saves as an edit.
 
-v1 scope from `project-plan.md` that is not in the build plan yet. These screens are not designed yet; add them to `build-plan.md` as their designs land:
+v1 scope from `project-plan.md` that is not in the build plan yet (add items as designs land):
 
-- **Home "Now reading"** - current book (cover, title, author, dates), next meeting, one-tap download with format choice, and an empty state that points to the proposed shelf.
-- **Library shelves** - Reading now and Already read (layout not designed yet); vote/unvote on proposals with optimistic update.
-- **Propose a book** - title, author, optional pitch; `createBook` (returns the existing book if already in the catalog) then `createProposal`. A duplicate open proposal counts as my vote, and the UI says so instead of showing an error.
-- **Book page** - rating (average, count, my 1-10 score), comments (newest first, paged, edit/delete own, "edited" marker), files with sizes and download, plus proposal or reading context.
+- **Vote and unvote** from the proposed pile with one tap, optimistic update and rollback.
+- **Home "Now reading"** - current book (cover, title, author, dates), next meeting, one-tap download with format choice, empty state pointing to the proposed pile.
+- **Other shelves** - Reading now and Already read (layout not designed).
+- **Book page** (not designed) - files with sizes and download, delete my review, reading context (dates, meetings).
 - **Meetings** - a reading's meetings (date, time, place) and who attended a past one.
 - **Profile** - display name, level, total XP, meetings attended, progress to next level; other members' profiles by tapping a name.
-- **Admin** - start a reading (from a proposal or a catalog book, optional dates), finish it, set/remove cover (`https` URL), upload epub/pdf/mobi (up to 50 MB, replaces same format), create/edit meetings, confirm/unconfirm attendance, and manage members (list, grant/revoke admin, remove with confirmation).
-- **PWA** - installable manifest (name "Mate Literario", placeholder icon until one is designed), offline app shell showing last loaded data plus an "offline" notice, "update available - reload" prompt, one-time iPhone install hint.
+- **Admin** - start a reading (from a proposal or a catalog book, optional dates), finish it, set/remove cover, upload epub/pdf/mobi (up to 50 MB, replaces same format), create/edit meetings, confirm/unconfirm attendance, manage members (list, grant/revoke admin, remove with confirmation).
+- **PWA** - installable manifest (name "Mate Literario", placeholder icon), offline app shell with last loaded data plus an "offline" notice, "update available - reload" prompt, one-time iPhone install hint.
 
 Not in v1: push notifications and reminders, RSVP, offline actions with sync, in-app reader, automatic book metadata, dark mode, app store listing.
 
+## Feature contracts (6-8)
+
+**Propose a book (6)**
+
+- Opens from a "Proponer" button on the pile and the empty pile's "Proponer un libro" action, in a bottom sheet.
+- Fields: book name and author, both required (the API finds or adds a book by title + author, each 1-200 chars). Cover URL: optional, shown only to admins (`setBookCover` is admin-only, `https`, 1-2000 chars). No pitch in v1.
+- Flow: `createBook` (`201` new or `200` existing; retry-safe) -> `setBookCover` when an admin gave a URL (replaces an existing book's cover; retry-safe) -> `createProposal` (`201` new, earns 2 XP; `200` = book already had an open proposal, counted as my vote). The UI says "already proposed, your vote counts" instead of an error.
+- `422` messages show next to the form.
+
+**Proposal page (7)**
+
+- Opened by tapping a spine; a back arrow returns to the pile.
+- Data: `getProposal`, `getBook`, `getBookRating` (includes `reviews`).
+- Large cover with a placeholder when missing or broken; rows: book, author, reading date ("—" until read), rating.
+- Rating row: club average as 5 stars in half steps plus the number out of 5 (API average / 2).
+- "Dejar review" button opens the review screen.
+- Reviews: one per member, not paginated: name, stars (score / 2; none when `score` is null), text, "edited" marker when `edited_at` is set.
+
+**Leave a review (8)**
+
+- Its own screen. Rating: 5 stars, a half star = 1 point (API score 1-10); required (`rateBook`, replaces my score; retry-safe).
+- Review text: optional; one live comment per member per book (`createComment`; a second is `409 already_commented`). If I already have one, the screen opens with my score and text and saves through `updateComment`.
+- Back on the proposal page, my rating and review show up.
+
 ## Data model
 
-The UI persists almost nothing; the API and its database are the source of truth. The shapes below come from the API contract (`api/openapi.yaml`, 39 operations) and are produced as TypeScript types by openapi-typescript. All ids are strings, timestamps are UTC ISO `date-time`, `date` fields are `YYYY-MM-DD`.
+The UI persists almost nothing; the API and its database are the source of truth. Shapes come from `api/openapi.yaml` and are generated as TypeScript types by openapi-typescript. All ids are strings, timestamps are UTC ISO `date-time`, `date` fields are `YYYY-MM-DD`.
 
 > Locked: these API shapes are the contract every feature depends on. Never hand-write duplicates; import the generated types.
 
 ### On the device
 
-- **Session** (`localStorage`) - `token` (string, never expires) and current member (`id`, `display_name`, `is_admin`). Cleared on log out or any `401`.
-- **Install hint seen** (`localStorage`, boolean flag).
+- **Session** (`localStorage`) - `token` (never expires) and current member (`id`, `display_name`, `is_admin`). Cleared on log out or any `401`.
+- **Install hint seen** (`localStorage`, boolean).
 - **Query cache** (memory, TanStack Query) - refetches when stale or when the app returns to the foreground.
-- **App shell** (service worker cache) - built HTML, JS, CSS, fonts, icons. **No API responses** in the service worker cache, so a logged-out device keeps no club data.
-- **Never stored** - passwords after the login request, and download links (they expire after 60 s and work for anyone who has them; request at tap time and use immediately).
+- **App shell** (service worker cache) - built HTML, JS, CSS, fonts, icons. **No API responses**, so a logged-out device keeps no club data.
+- **Never stored** - passwords after the login request, and download links (expire after 60 s, work for anyone; request at tap time and use immediately).
 
 ### API resources
 
-**User** - `id`, `email`, `display_name`, `is_admin` (bool), `created_at`. `Session` = `{ token, user: User }`. Members list = `MemberPage { users[], next_cursor }`.
+**User** - `id`, `email`, `display_name`, `is_admin`, `created_at`. `Session` = `{ token, user }`. `MemberPage { users[], next_cursor }`.
 
-**Profile** - `user_id`, `display_name`, `meetings_attended` (int >= 0), `total_xp` (int >= 0), `level` (int >= 1). Server rule: `level = 1 + floor(total_xp / 15)`; a proposal = 2 XP, a confirmed attendance = 10 XP.
+**Profile** - `user_id`, `display_name`, `meetings_attended` (>= 0), `total_xp` (>= 0), `level` (>= 1). Server rule: `level = 1 + floor(total_xp / 15)`; a proposal = 2 XP, a confirmed attendance = 10 XP.
 
-**Book** - `id`, `title`, `author`, `cover_url` (https URI or null), `created_by` (user id), `created_at`.
+**Book** - `id`, `title`, `author` (plain text, 1-200), `cover_url` (https URI or null; image source only, handle failed loads), `created_by`, `created_at`.
 
-**Proposal** - `id`, `book_id`, `proposed_by`, `proposed_by_display_name`, `status` (`reading_proposal` | `currently_reading` | `already_read`), `pitch` (string or null), `created_at`, `vote_count` (int >= 0), `voted` (bool, for the caller).
+**Proposal** - `id`, `book_id`, `proposed_by`, `proposed_by_display_name`, `status` (`reading_proposal` | `currently_reading` | `already_read`), `pitch` (string or null), `created_at`, `vote_count` (>= 0), `voted` (for the caller).
 
 **Reading** - `id`, `proposal_id`, `book_id`, `status` (`currently_reading` | `already_read`), `starts_on` / `ends_on` (date or null), `created_by`, `created_at`.
 
-**LibraryEntry** - `{ book: Book, proposal: Proposal, reading: Reading | null }`. `listLibrary` returns `LibraryPage { entries[], next_cursor }` and is filtered by shelf status.
+**LibraryEntry** - `{ book, proposal, reading | null }`. `listLibrary` returns `LibraryPage { entries[], next_cursor }`, filtered by shelf status, newest proposal first.
 
-**Meeting** - `id`, `reading_id`, `scheduled_at` (date-time), `location` (string or null), `created_by`, `created_at`. Belongs to a Reading.
+**Meeting** - `id`, `reading_id`, `scheduled_at`, `location` (or null), `created_by`, `created_at`.
 
-**Attendance** - `id`, `meeting_id`, `user_id`, `user_display_name`, `confirmed_by`, `confirmed_at`. Belongs to a Meeting.
+**Attendance** - `id`, `meeting_id`, `user_id`, `user_display_name`, `confirmed_by`, `confirmed_at`.
 
-**Comment** - `id`, `book_id`, `user_id`, `author_display_name`, `body`, `created_at`, `edited_at` (date-time or null; non-null shows "edited"). Paged as `CommentPage { comments[], next_cursor }`.
+**Comment** - `id`, `book_id`, `user_id`, `author_display_name`, `body` (1-5000 chars), `created_at`, `edited_at` (or null). At most one live comment per member per book: a member's review text.
 
-**RatingSummary** - `book_id`, `average` (1-10 number or null), `count` (int), `your_score` (1-10 int or null). Set with `{ score: 1..10 }`.
+**RatingSummary** - `book_id`, `average` (1-10, one decimal, null when unrated), `count`, `your_score` (1-10 or null), `reviews[]`. Set with `{ score: 1..10 }` (integer).
+
+**RatingReview** - `user_id`, `display_name`, `score` (1-10 or null if only commented), `comment` (`ReviewComment` or null). One per active member who rated, commented, or both; ordered by user id; not paginated.
+
+**ReviewComment** - `id` (for `PUT`/`DELETE /v1/comments/{id}`), `body`, `created_at`, `edited_at` (or null).
 
 **BookFile** - `id`, `book_id`, `format` (`epub` | `pdf` | `mobi`), `size_bytes` (1 to 52428800), `uploaded_by`, `created_at`. **DownloadLink** - `url`, `expires_at`.
 
-**Error** - `{ error: { code, message } }`. The UI maps `code` to a friendly Spanish message and shows `422` messages next to the form. The request id stays available for bug reports.
+**Error** - `{ error: { code, message } }`. The UI maps `code` to a friendly Spanish message (including `already_commented`) and shows `422` messages next to the form. The request id stays available for bug reports.
 
-Relationships: Book 1-n Proposal (one open at a time); Proposal 1-0..1 Reading; Reading 1-n Meeting; Meeting 1-n Attendance (one per User); Book 1-n Comment, 1-n rating, 1-n BookFile (one per format).
+Relationships: Book 1-n Proposal (one open at a time); Proposal 1-0..1 Reading; Reading 1-n Meeting; Meeting 1-n Attendance (one per User); Book 1-n rating and 1-n Comment (one each per User); Book 1-n BookFile (one per format).
 
-Pagination: cursor based (`limit` 1-100, default 50; `cursor`; `next_cursor` null at the end) for library, members, and comments.
+Pagination: cursor based (`limit` 1-100, default 50; `cursor`; `next_cursor` null at the end) for library, members, and comments. Reviews come unpaginated inside `RatingSummary`.
 
 ### Calculated in the UI
 
+- Stars from a 1-10 score: score / 2 in half steps; a half star is 1 point. Average shown out of 5 (average / 2).
 - Progress to next level from `total_xp` and the 15-XP rule.
 - Upcoming vs past meetings from `scheduled_at` and the device clock.
 - Local dates and times in the device time zone, via `Intl`.
 
 ## Tech stack
 
-- **Vite + React + TypeScript** - static SPA built to `dist/` (already scaffolded).
+- **Vite + React + TypeScript** - static SPA built to `dist/`.
 - **vite-plugin-pwa** - manifest and service worker.
-- **TanStack Query** - fetching, caching, optimistic updates against the Go API.
+- **TanStack Query** - fetching, caching, optimistic updates.
 - **React Router** - client routing.
 - **Tailwind CSS + shadcn/ui + lucide icons** - mobile-first UI.
-- **openapi-typescript** - `api/openapi.yaml` -> `src/api/schema.d.ts` via `npm run api:types`. Both committed; the generated file is never hand-edited; when the server API changes, recopy, regenerate, and commit together.
-- **fetch wrapper** - adds `Authorization: Bearer <token>`, no cookies or credentials mode, turns the error shape into one error type.
+- **openapi-typescript** - `api/openapi.yaml` -> `src/api/schema.d.ts` via `npm run api:types`. Both committed together; the generated file is never hand-edited.
+- **fetch wrapper** - adds `Authorization: Bearer <token>`, no cookies or credentials mode, one error type.
 - **Forms** - plain controlled inputs; the server validates.
 - **Dates** - browser `Intl`; no date library.
-- **Tests** - Vitest + React Testing Library for logic (API wrapper, level math, error mapping); browser harness later if wanted.
+- **Tests** - Vitest (+ React Testing Library when needed) for logic: API wrapper, level and star math, error mapping.
 - **npm**; its own GitHub repository, separate from the server.
 
 ## Monetization
@@ -120,7 +152,7 @@ None. A free app for a friends' club: no ads, payments, or analytics.
 
 ## UI/UX
 
-Feel: warm and relaxed, a book club over mate, not a productivity tool. Covers carry the visual weight and text stays short. Small rewards: the XP bar, feedback when a vote lands. Colors, type, and visual style come from `blueprint/reference/design/` (currently `auth_page.png`, `proposal_screen.png`); the images are references, not shipped assets.
+Feel: warm and relaxed, a book club over mate, not a productivity tool. Covers carry the visual weight and text stays short. Small rewards: the XP bar, feedback when a vote lands. Style comes from `blueprint/reference/design/` (`auth_page.png`, `proposal_screen.png`, `single_proposal_screen.png`); the images are references, not shipped assets.
 
 Language: **Spanish (rioplatense)** for all UI copy.
 
@@ -128,20 +160,22 @@ Screens:
 
 - **Log in / Sign up** - the only public screens.
 - **Home** - now reading, next meeting, download.
-- **Library** - Proposed as a horizontal scroll of covers (Feature 5); Reading now and Already read not designed yet.
-- **Book page** - rating, comments, files, proposal or reading context, meetings.
+- **Propuestas** - the proposed pile of spines (title, vote count, my vote); "Proponer".
+- **Proposal page** - cover, book details, rating, reviews, "Dejar review".
+- **Leave a review** - star rating and review text.
+- **Book page** - files, delete my review, reading context (not designed).
 - **Profile** - mine and other members'; entry point to Members.
 - **Members** (admin only) - the one admin-only screen.
 
-> TODO: route paths are not named in the plans; settle them in Feature 1a or 4.
+> TODO: the plans don't name route paths for the proposal page and the review screen; settle them in Features 7 and 8.
 
 Layout and behavior:
 
 - Phone first; centered with a max width on wide screens.
-- Bottom tab bar. Only the Proposals tab is decided; the other tabs and their count come later.
+- Bottom tab bar: Inicio, Propuestas, Perfil; more tabs not decided.
 - Admin controls sit on the screen they affect ("Start reading" on a proposal, "Confirm attendance" on a meeting).
-- Forms (propose, rate, comment, meeting) in bottom sheets or dialogs.
-- Optimistic votes and ratings that roll back with a message on refusal.
+- Short forms (propose, meeting) in bottom sheets or dialogs; leaving a review is its own screen.
+- Optimistic votes that roll back with a message on refusal.
 - Content-shaped skeletons, not spinners.
 - Empty states that say what to do next.
 - Confirmation for destructive actions (remove member, delete comment, revoke admin).
@@ -151,20 +185,19 @@ Layout and behavior:
 ## Deployment
 
 - **Host** - Render static site (free tier, HTTPS), next to the API.
-- **Trigger** - push to `main`; Render runs `npm run build` and publishes `dist/`.
+- **Trigger** - push to `main`; Render builds and publishes `dist/`.
 - **SPA rewrite** - `/*` -> `/index.html`.
 - **Env** - `VITE_API_URL` at build time (Render API address in production, `http://localhost:8080` locally).
-- **Server CORS** - the UI address must be added to the API's `CORS_ALLOWED_ORIGINS` (with `http://localhost:5173` for dev). This change is made in the server repository.
+- **Server CORS** - the UI address must be in the API's `CORS_ALLOWED_ORIGINS` (with `http://localhost:5173` for dev); set in the server repository.
 - **Environments** - local (Vite dev server against the local Docker API) and production; no staging.
-- **API health** - the API exposes `/healthz` and `/readyz`; the UI itself has no health path.
+- **API health** - the API exposes `/healthz` and `/readyz`; the UI has no health path.
 
-> TODO: the Render site and its address are created during Feature 1c, then added to the API's CORS setting.
+> TODO: `project-plan.md` still says the UI address is not known; it now exists (see `AGENTS.md` Deployment).
 
 ## Open questions
 
 > Known and deferred. Resolve them in the plans, then re-run /overview.
 
-- **Tab bar** - only the Proposals tab is decided; Feature 4 should build the bar so tabs can be added later.
-- **Undesigned screens** - Home, Propose, Book page, Meetings, Profile, Admin, the other Library shelves, and PWA are v1 scope but wait for designs before entering the build plan.
+- **Undesigned screens** - Home, Book page, Meetings, Profile, Admin, the other shelves, and PWA wait for designs before entering the build plan.
+- **Voting on the pile** - tapping a spine now opens the proposal page, so one-tap voting needs another control (the vote badge or the proposal page) when voting is planned.
 - **Icon** - placeholder until designed.
-- **Test command** - Feature 1a adds Vitest; `AGENTS.md` Commands must then declare `test` to turn on the test gate.

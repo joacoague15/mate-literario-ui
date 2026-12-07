@@ -48,24 +48,39 @@ Empty state: when the club is reading nothing, point to the proposed shelf
 
 Library
 
-Shelves: Proposed, Reading now, Already read (`listLibrary`). Proposals are shown as a horizontal scroll of covers; the layout of the other shelves is not designed yet
-Each entry: cover, title, author; on Proposed also the proposer’s name, pitch, vote count, and my vote
+Shelves: Proposed, Reading now, Already read (`listLibrary`). Proposals are shown as a pile of book spines; the layout of the other shelves is not designed yet
+Each spine on the proposed pile: title, vote count, and my vote; tapping it opens the proposal page
 Vote and unvote from the list with one tap, updated instantly (`voteForProposal`, `removeVote`)
 Long shelves load more as you scroll (cursor pagination)
 
 Propose a book
 
-Form: title, author, optional pitch
-Flow: add the book (`createBook`, which returns the existing book if it is already in the catalog), then propose it (`createProposal`)
+Opened from a "Proponer" button on the proposed pile, and from the empty pile's "Proponer un libro" action
+Form: book name and author, both required (the API needs both to find or add the book); cover URL, optional and shown only to admins (only admins can set a cover). No pitch in v1
+Flow: add the book (`createBook`, which returns the existing book if it is already in the catalog), set its cover when an admin gave one (`setBookCover`), then propose it (`createProposal`)
 Duplicate: if the book already has an open proposal, the API counts it as my vote; the UI says so instead of showing an error
 
-Book page
+Proposal page (reference: `single_proposal_screen.png`)
 
-Cover, title, author
-Rating: the club’s average and count, my own score, and a 1 to 10 picker to set or change it (`getBookRating`, `rateBook`)
-Comments: newest first, load more, add, edit and delete my own; "edited" marker (`listComments`, `createComment`, `updateComment`, `deleteComment`)
+Opened by tapping a spine on the proposed pile; a back arrow returns to the pile
+Cover, large, with a placeholder when it is missing or fails to load (`getProposal`, `getBook`)
+Rows: book, author, reading date ("—" while the book has not been read), rating
+Rating: the club’s average as 5 stars in half steps, plus the number out of 5 (the API’s 1 to 10 score divided by 2) (`getBookRating`)
+"Dejar review" button: opens the review screen
+Reviews: every member’s review with name, stars, text, and an "edited" marker; one per member, not paginated (`getBookRating` `reviews`)
+
+Leave a review
+
+Its own screen, opened from "Dejar review"
+Rating: 5 stars, a half star is 1 point (the API’s score from 1 to 10); required (`rateBook`)
+Review text: optional; a member has one review per book (`createComment`). If I already left one, the screen opens filled in and saves as an edit (`updateComment`)
+Back on the proposal page, my new rating and review show up
+
+Book page (not designed yet)
+
 Files: available formats with sizes, and download (`listBookFiles`, `getBookFileDownloadLink`)
-Context: when opened from a library entry, also its proposal (votes, pitch) or its reading (dates, meetings)
+Delete my review (`deleteComment`)
+Context for a reading: its dates and meetings
 
 Meetings
 
@@ -179,11 +194,11 @@ Layout
 Phone first; on wide screens the same layout centered with a max width
 Bottom tab bar. Inicio, Propuestas, and Perfil tabs are decided; more tabs, if any, are not decided yet
 Admin controls live on the screen they affect (a "Start reading" button on a proposal, "Confirm attendance" on a meeting). Only member management has its own screen, reached from Profile
-Sheets and dialogs slide up from the bottom for forms (propose, rate, comment, meeting)
+Sheets and dialogs slide up from the bottom for short forms (propose, meeting); leaving a review is its own screen
 
 Behavior
 
-Instant feedback: votes and ratings update immediately and roll back with a message if the API refuses
+Instant feedback: votes update immediately and roll back with a message if the API refuses
 Loading: skeletons that match the content, not spinners on blank screens
 Empty states that say what to do next ("Nothing proposed yet - propose a book")
 Destructive actions (remove member, delete comment, revoke admin) ask for confirmation
