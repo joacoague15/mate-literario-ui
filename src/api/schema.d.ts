@@ -623,9 +623,11 @@ export interface paths {
         /**
          * Comment on a book
          * @description Any member, on any book whatever its status. The caller is the author;
-         *     the request carries no user id. A member may comment on the same book
-         *     many times, so retrying a request that may have succeeded can add a
-         *     second comment.
+         *     the request carries no user id. A member has at most one live comment
+         *     per book: their review of it. A second one is refused with `409`; edit
+         *     the existing comment with `PUT /v1/comments/{id}` instead. Deleting the
+         *     comment frees the slot for a new one. Retrying a request that may have
+         *     succeeded is safe: it gets `409` rather than a duplicate.
          */
         post: operations["createComment"];
         delete?: never;
@@ -675,9 +677,10 @@ export interface paths {
         };
         /**
          * View a book's rating
-         * @description Any member. The book's average score, how many members rated it, and
-         *     the caller's own score. Other members' individual scores are never
-         *     returned.
+         * @description Any member. The book's average score, how many members rated it, the
+         *     caller's own score, and `reviews`: every active member's score and
+         *     comment, visible to all members. A comment's `id` is the one to use
+         *     with `PUT` and `DELETE /v1/comments/{id}`.
          */
         get: operations["getBookRating"];
         /**
@@ -1254,7 +1257,10 @@ export interface components {
         };
         /**
          * @description A book's rating as shown to the caller. Ratings of removed members stay
-         *     stored but are not counted in `count` or `average`.
+         *     stored but are not counted in `count` or `average`, and removed
+         *     members are not listed in `reviews`. All four figures are read
+         *     together, so `count` always equals the number of `reviews` with a
+         *     score.
          */
         RatingSummary: {
             /** @example 3 */
@@ -1276,6 +1282,53 @@ export interface components {
              * @example 8
              */
             your_score: number | null;
+            /**
+             * @description Always an array. One entry per active member who rated the book,
+             *     commented on it, or both; ordered by user id. Not paginated: it
+             *     holds at most one entry per member.
+             */
+            reviews: components["schemas"]["RatingReview"][];
+        };
+        /** @description One active member's review of a book. */
+        RatingReview: {
+            /** @example 7 */
+            user_id: string;
+            /**
+             * @description Member-entered plain text; render as text, never as HTML.
+             * @example Ana
+             */
+            display_name: string;
+            /**
+             * @description The member's score; `null` if they commented without rating.
+             * @example 8
+             */
+            score: number | null;
+            /** @description The member's live comment on the book; `null` if they have none. */
+            comment: components["schemas"]["ReviewComment"] | null;
+        };
+        /** @description A member's comment, as listed in a review. */
+        ReviewComment: {
+            /**
+             * @description The comment's id, for `PUT` and `DELETE /v1/comments/{id}`.
+             * @example 41
+             */
+            id: string;
+            /**
+             * @description Member-entered plain text; render as text, never as HTML.
+             * @example Slow start, brilliant ending.
+             */
+            body: string;
+            /**
+             * Format: date-time
+             * @example 2026-12-07T21:33:07Z
+             */
+            created_at: string;
+            /**
+             * Format: date-time
+             * @description When the comment was last edited; `null` if it never was.
+             * @example 2026-12-07T22:10:00Z
+             */
+            edited_at: string | null;
         };
         /** @description One downloadable file of a book. A book has at most one file per format. */
         BookFile: {
@@ -1480,6 +1533,15 @@ export interface components {
         };
         /** @description The proposal is no longer `reading_proposal`; its votes are frozen. Error code: `voting_closed`. */
         VotingClosed: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description The caller already has a live comment on this book; edit it instead. Error code: `already_commented`, message `you have already commented on this book`. */
+        AlreadyCommented: {
             headers: {
                 [name: string]: unknown;
             };
@@ -2575,6 +2637,7 @@ export interface operations {
             400: components["responses"]["InvalidJSON"];
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["BookNotFound"];
+            409: components["responses"]["AlreadyCommented"];
             422: components["responses"]["ValidationFailed"];
             500: components["responses"]["Internal"];
         };
@@ -2680,8 +2743,9 @@ export interface operations {
         };
         responses: {
             /**
-             * @description The book's rating summary after the change; `your_score` is the
-             *     score just sent. The same answer for a first rating and a change.
+             * @description The book's rating summary after the change, `reviews` included;
+             *     `your_score` is the score just sent. The same answer for a first
+             *     rating and a change.
              */
             200: {
                 headers: {
