@@ -1,7 +1,8 @@
-import { useCallback } from 'react'
+import { useCallback, useState } from 'react'
 import { Link } from 'react-router'
 import { EmptyPile, PileSkeleton } from '@/components/proposals/PileStates'
 import { PileEnd, ProposalPile } from '@/components/proposals/ProposalPile'
+import { ProposeButton, ProposeSheet } from '@/components/proposals/ProposeSheet'
 import { useProposedShelf } from '@/components/proposals/useProposedShelf'
 import { ErrorState } from '@/components/states/ErrorState'
 
@@ -23,6 +24,9 @@ function ProposalsHeader() {
 
 export function ProposalsPage() {
   const shelf = useProposedShelf()
+  const [proposing, setProposing] = useState(false)
+  const [proposedMessage, setProposedMessage] = useState<string | null>(null)
+  const openPropose = useCallback(() => setProposing(true), [])
   const { fetchNextPage } = shelf
   const loadMore = useCallback(() => void fetchNextPage(), [fetchNextPage])
   const entries = shelf.data?.pages.flatMap((page) => page.entries)
@@ -42,7 +46,7 @@ export function ProposalsPage() {
           />
         </>
       ) : (
-        <EmptyPile />
+        <EmptyPile onPropose={openPropose} />
       )
   } else if (shelf.isPending || shelf.isFetching) {
     content = <PileSkeleton />
@@ -54,11 +58,26 @@ export function ProposalsPage() {
     )
   }
 
+  // The floating button goes with the pile and its skeleton; the empty pile has its own, and an error has none.
+  const showProposeButton = entries ? entries.length > 0 : shelf.isPending || shelf.isFetching
+
   return (
-    <main className="flex flex-col">
+    <main className="flex flex-col pb-12">
       <ProposalsHeader />
       <h1 className="sr-only">Propuestas</h1>
+      {/* Always mounted, so screen readers announce the message when it appears. */}
+      <div role="status" className="px-6">
+        {proposedMessage ? (
+          <p className="mt-2 rounded-lg bg-success/15 px-4 py-3 text-sm text-foreground">{proposedMessage}</p>
+        ) : null}
+      </div>
       {content}
+      {showProposeButton ? (
+        <div className="pointer-events-none fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom)+1rem)] z-10 mx-auto flex w-full max-w-app justify-end px-5">
+          <ProposeButton onClick={openPropose} className="pointer-events-auto shadow-float" />
+        </div>
+      ) : null}
+      <ProposeSheet open={proposing} onOpenChange={setProposing} onProposed={setProposedMessage} />
     </main>
   )
 }

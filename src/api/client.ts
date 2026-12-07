@@ -26,6 +26,11 @@ export interface ApiFetchOptions {
 }
 
 export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): Promise<T> {
+  return (await apiFetchWithStatus<T>(path, options)).data
+}
+
+/** `apiFetch`, plus the HTTP status of the success, for operations whose `200` and `201` mean different things. */
+export async function apiFetchWithStatus<T>(path: string, options: ApiFetchOptions = {}): Promise<{ status: number; data: T }> {
   const url = getApiUrl() + path
   const headers = new Headers()
   if (options.token !== undefined) {
@@ -58,10 +63,10 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): 
 
   if (response.ok) {
     if (response.status === 204) {
-      return undefined as T
+      return { status: 204, data: undefined as T }
     }
     try {
-      return (await response.json()) as T
+      return { status: response.status, data: (await response.json()) as T }
     } catch {
       throw invalidResponse(response.status, requestId)
     }

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ApiError, apiFetch } from './client'
+import { ApiError, apiFetch, apiFetchWithStatus } from './client'
 
 const fetchMock = vi.fn<typeof fetch>()
 
@@ -145,5 +145,28 @@ describe('apiFetch errors', () => {
     expect(error).toBeInstanceOf(Error)
     expect((error as Error).message).toMatch(/VITE_API_URL/)
     expect(fetchMock).not.toHaveBeenCalled()
+  })
+})
+
+describe('apiFetchWithStatus', () => {
+  it('returns the body with a 201 status', async () => {
+    fetchMock.mockResolvedValue(json(201, { id: '1' }))
+
+    await expect(apiFetchWithStatus('/v1/things', { method: 'POST' })).resolves.toEqual({ status: 201, data: { id: '1' } })
+  })
+
+  it('returns the body with a 200 status', async () => {
+    fetchMock.mockResolvedValue(json(200, { id: '1' }))
+
+    await expect(apiFetchWithStatus('/v1/things', { method: 'POST' })).resolves.toEqual({ status: 200, data: { id: '1' } })
+  })
+
+  it('throws the same ApiError as apiFetch on an error body', async () => {
+    fetchMock.mockResolvedValue(json(404, { error: { code: 'not_found', message: 'book not found' } }, { 'X-Request-Id': 'r1' }))
+
+    const error = await rejection(apiFetchWithStatus('/v1/books/9/proposals', { method: 'POST' }))
+
+    expect(error).toBeInstanceOf(ApiError)
+    expect(error).toMatchObject({ status: 404, code: 'not_found', requestId: 'r1' })
   })
 })

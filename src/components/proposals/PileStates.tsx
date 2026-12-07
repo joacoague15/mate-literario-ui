@@ -1,3 +1,4 @@
+import { ProposeButton } from '@/components/proposals/ProposeSheet'
 import { EmptyState } from '@/components/states/EmptyState'
 import { Skeleton } from '@/components/states/Skeleton'
 
@@ -25,7 +26,7 @@ export function PileSkeleton() {
 
 const EMPTY_SHELF_SPINES = ['h-12', 'h-15', 'h-10']
 
-export function EmptyPile() {
+export function EmptyPile({ onPropose }: { onPropose: () => void }) {
   return (
     <div className="pt-6">
       <div aria-hidden="true" className="mx-auto flex h-18 w-40 items-end justify-center gap-0.75 border-b-2 border-border">
@@ -35,7 +36,8 @@ export function EmptyPile() {
       </div>
       <EmptyState
         title="Todavía no hay propuestas"
-        description="Cuando alguien proponga un libro, va a aparecer en esta pila."
+        description="Proponé el primer libro y sumás 2 pt. Los demás lo votan desde acá."
+        action={<ProposeButton onClick={onPropose} label="Proponer un libro" />}
       />
     </div>
   )
