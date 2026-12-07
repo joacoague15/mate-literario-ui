@@ -4,6 +4,7 @@ import type { components } from '@/api/schema'
 type Schemas = components['schemas']
 export type Book = Schemas['Book']
 export type Proposal = Schemas['Proposal']
+export type RatingSummary = Schemas['RatingSummary']
 
 /** Finds or adds a book by title + author; `200` (existing) and `201` (new) both return it. */
 export function createBook(token: string | undefined, body: Schemas['CreateBookRequest']): Promise<Book> {
@@ -27,4 +28,13 @@ export async function createProposal(
     token,
   })
   return { proposal: data, created: status === 201 }
+}
+
+export function getBook(token: string | undefined, bookId: string, signal?: AbortSignal): Promise<Book> {
+  return apiFetch<Book>(`/v1/books/${encodeURIComponent(bookId)}`, { token, signal })
+}
+
+/** Average, count, my score, and every active member's review (score and comment). */
+export function getBookRating(token: string | undefined, bookId: string, signal?: AbortSignal): Promise<RatingSummary> {
+  return apiFetch<RatingSummary>(`/v1/books/${encodeURIComponent(bookId)}/rating`, { token, signal })
 }

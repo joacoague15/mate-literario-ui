@@ -64,6 +64,7 @@
   - `bg-spine-{beige,sage,periwinkle,rose,sky,butter}` with `text-spine-ink`
     for book spines
   - `bg-xp-fill` / `bg-xp-track` for the XP bar
+  - `fill-star` / `text-star` and `fill-star-empty` / `text-star-empty` for rating stars
   - `text-faint` for hints and inactive tabs
   - `bg-skeleton` / `bg-skeleton-shine` for loading skeletons
   - `bg-backdrop` outside the app column, `bg-surface-raised`, and `bg-scrim`

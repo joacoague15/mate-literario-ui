@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createBook, createProposal, setBookCover, type Book, type Proposal } from './books'
+import { ApiError } from './client'
+import { createBook, createProposal, getBook, getBookRating, setBookCover, type Book, type Proposal } from './books'
 
 const fetchMock = vi.fn<typeof fetch>()
 
@@ -90,5 +91,43 @@ describe('createProposal', () => {
     fetchMock.mockResolvedValue(json(200, { ...proposal, vote_count: 3 }))
 
     await expect(createProposal('t', '12', {})).resolves.toMatchObject({ created: false })
+  })
+})
+
+describe('getBook', () => {
+  it('gets the book by an encoded id with the token', async () => {
+    fetchMock.mockResolvedValue(json(200, book))
+
+    await expect(getBook('t', '12/x')).resolves.toEqual(book)
+
+    const { url, init, headers } = lastRequest()
+    expect(url).toBe('http://api.test/v1/books/12%2Fx')
+    expect(init.method).toBe('GET')
+    expect(headers.get('Authorization')).toBe('Bearer t')
+  })
+
+  it('rejects with ApiError on 404', async () => {
+    fetchMock.mockResolvedValue(json(404, { error: { code: 'not_found', message: 'book not found' } }))
+
+    await expect(getBook('t', '99')).rejects.toBeInstanceOf(ApiError)
+  })
+})
+
+describe('getBookRating', () => {
+  it('gets the rating summary with its reviews', async () => {
+    const summary = {
+      book_id: '12',
+      average: 7.5,
+      count: 2,
+      your_score: 8,
+      reviews: [{ user_id: '1', display_name: 'Ana', score: 8, comment: null }],
+    }
+    fetchMock.mockResolvedValue(json(200, summary))
+
+    await expect(getBookRating('t', '12')).resolves.toEqual(summary)
+
+    const { url, headers } = lastRequest()
+    expect(url).toBe('http://api.test/v1/books/12/rating')
+    expect(headers.get('Authorization')).toBe('Bearer t')
   })
 })
