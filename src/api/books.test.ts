@@ -141,6 +141,13 @@ describe('getBookRating', () => {
     expect(url).toBe('http://api.test/v1/books/12/rating')
     expect(headers.get('Authorization')).toBe('Bearer t')
   })
+
+  it('treats a summary without reviews (older API) as no reviews', async () => {
+    const summary = { book_id: '12', average: 7.5, count: 2, your_score: null }
+    fetchMock.mockResolvedValue(json(200, summary))
+
+    await expect(getBookRating('t', '12')).resolves.toEqual({ ...summary, reviews: [] })
+  })
 })
 
 const comment: Comment = {

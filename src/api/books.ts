@@ -36,8 +36,10 @@ export function getBook(token: string | undefined, bookId: string, signal?: Abor
 }
 
 /** Average, count, my score, and every active member's review (score and comment). */
-export function getBookRating(token: string | undefined, bookId: string, signal?: AbortSignal): Promise<RatingSummary> {
-  return apiFetch<RatingSummary>(`/v1/books/${encodeURIComponent(bookId)}/rating`, { token, signal })
+export async function getBookRating(token: string | undefined, bookId: string, signal?: AbortSignal): Promise<RatingSummary> {
+  const summary = await apiFetch<RatingSummary>(`/v1/books/${encodeURIComponent(bookId)}/rating`, { token, signal })
+  // API servers older than the reviews change omit `reviews`; treat that as nobody reviewed.
+  return { ...summary, reviews: summary.reviews ?? [] }
 }
 
 /** Sets or replaces the caller's 1-10 score; retry-safe. A rating can't be removed. */
