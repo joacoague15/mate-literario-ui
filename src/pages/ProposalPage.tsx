@@ -1,16 +1,22 @@
+import { Plus } from 'lucide-react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { BookCover, BookCoverSkeleton } from '@/components/proposals/BookCover'
 import { ProposalDetails, ProposalDetailsSkeleton, Reviews } from '@/components/proposals/ProposalDetails'
+import { myReview } from '@/components/proposals/review-form'
 import { spineLook } from '@/components/proposals/spine-look'
 import { useProposalPage } from '@/components/proposals/useProposalPage'
 import { BrandHeader } from '@/components/shell/BrandHeader'
 import { ErrorState } from '@/components/states/ErrorState'
+import { useSession } from '@/lib/session'
 
 export function ProposalPage() {
   const { id = '' } = useParams()
   const location = useLocation()
   const navigate = useNavigate()
+  const userId = useSession()?.user.id
   const { proposal, book, rating } = useProposalPage(id)
+  // "Dejar review" until the rating shows an entry of mine.
+  const hasMyReview = rating.data ? myReview(rating.data, userId) !== null : false
 
   // Back through history keeps the pile's scroll position; a direct visit has no in-app history.
   const goBack = () => {
@@ -31,6 +37,13 @@ export function ProposalPage() {
           placeholderClass={spineLook(proposal.data.id).colorClass}
         />
         <ProposalDetails book={book.data} rating={rating} />
+        <Link
+          to={`/proposals/${encodeURIComponent(id)}/review`}
+          className="mx-6 mt-8 inline-flex h-13 items-center justify-center gap-2 rounded-full bg-primary px-6 text-base font-medium text-primary-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring"
+        >
+          {hasMyReview ? 'Editar tu review' : 'Dejar review'}
+          <Plus aria-hidden="true" className="size-5.5" strokeWidth={1.6} />
+        </Link>
         <Reviews rating={rating} onRetry={() => void rating.refetch()} />
       </>
     )

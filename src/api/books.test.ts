@@ -1,6 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from './client'
-import { createBook, createProposal, getBook, getBookRating, setBookCover, type Book, type Proposal } from './books'
+import {
+  createBook,
+  createComment,
+  createProposal,
+  getBook,
+  getBookRating,
+  rateBook,
+  setBookCover,
+  type Book,
+  type Comment,
+  type Proposal,
+} from './books'
 
 const fetchMock = vi.fn<typeof fetch>()
 
@@ -129,5 +140,58 @@ describe('getBookRating', () => {
     const { url, headers } = lastRequest()
     expect(url).toBe('http://api.test/v1/books/12/rating')
     expect(headers.get('Authorization')).toBe('Bearer t')
+  })
+})
+
+const comment: Comment = {
+  id: '41',
+  book_id: '12',
+  user_id: '3',
+  author_display_name: 'Ana',
+  body: 'Gran final.',
+  created_at: '2026-12-07T21:33:07Z',
+  edited_at: null,
+}
+
+describe('rateBook', () => {
+  it('puts the score on an encoded book id and returns the summary', async () => {
+    const summary = {
+      book_id: '12',
+      average: 9,
+      count: 1,
+      your_score: 9,
+      reviews: [{ user_id: '3', display_name: 'Ana', score: 9, comment: null }],
+    }
+    fetchMock.mockResolvedValue(json(200, summary))
+
+    await expect(rateBook('t', '12/x', { score: 9 })).resolves.toEqual(summary)
+
+    const { url, init, headers } = lastRequest()
+    expect(url).toBe('http://api.test/v1/books/12%2Fx/rating')
+    expect(init.method).toBe('PUT')
+    expect(init.body).toBe(JSON.stringify({ score: 9 }))
+    expect(headers.get('Authorization')).toBe('Bearer t')
+  })
+})
+
+describe('createComment', () => {
+  it('posts the body on an encoded book id and returns the comment', async () => {
+    fetchMock.mockResolvedValue(json(201, comment))
+
+    await expect(createComment('t', '12/x', { body: 'Gran final.' })).resolves.toEqual(comment)
+
+    const { url, init, headers } = lastRequest()
+    expect(url).toBe('http://api.test/v1/books/12%2Fx/comments')
+    expect(init.method).toBe('POST')
+    expect(init.body).toBe(JSON.stringify({ body: 'Gran final.' }))
+    expect(headers.get('Authorization')).toBe('Bearer t')
+  })
+
+  it('rejects with already_commented on 409', async () => {
+    fetchMock.mockResolvedValue(json(409, { error: { code: 'already_commented', message: 'already commented' } }))
+
+    const result = createComment('t', '12', { body: 'Otra.' })
+    await expect(result).rejects.toBeInstanceOf(ApiError)
+    await expect(result).rejects.toMatchObject({ status: 409, code: 'already_commented' })
   })
 })

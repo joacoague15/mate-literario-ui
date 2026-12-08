@@ -73,3 +73,35 @@ observing while it is true, and add it to the effect's dependencies so
 the observer re-arms, firing a fresh initial entry, once the refetch ends. Nothing
 needs deleting, and no current requirement is lost.
 **Resolution:**
+
+### F-07 [P2] fixed - The review save branches on live rating data, not the data the form was seeded from
+
+**File:** src/components/proposals/ReviewForm.tsx:34
+**Found:** 2026-12-07 by /audit (scope: current; lenses: quality, security, performance, tests)
+**Why it matters:** `ReviewPage` passes `existing={myReview(rating.data, userId)}`
+on every render (`src/pages/ReviewPage.tsx:32`), and the rating query refetches
+on window focus (no `staleTime` is set, so the TanStack defaults apply). The
+form values are seeded once, but `mutationFn` (line 34) and the empty-text check
+(line 61) read the current `existing` prop. The doc comment on the prop (line 20)
+says "Read once on mount", which is the opposite of what happens. Two reachable
+outcomes: (1) I open my review with text "A", edit it to "B" on another device,
+come back and change only the stars here; the refetch makes `existing.body` "B",
+the untouched textarea still holds "A", so `saveReview` sends
+`PUT /v1/comments/{id}` with "A", reverting the newer edit and marking it
+"(editado)". (2) After a `409 already_commented`, the invalidated rating gives
+`existing` a comment id, so the next "Guardar" silently overwrites the other
+device's comment instead of repeating the "Recargá la pantalla para editarla"
+message. Both need the same review edited on two devices at once and only touch
+the member's own data, hence P2, not P1.
+**Suggested fix:** Capture the seed once in `ReviewForm`, for example
+`const [seed] = useState(existing)`, and use `seed` for the initial values,
+`hasComment`, and `saveReview`. The spec's note ("Seed the form from the loaded
+data exactly once") then holds for the save branching too, and the prop comment
+becomes true. Nothing needs deleting, and no current requirement is lost. Recheck
+the edit done-whens (stars-only edit sends no comment request) after the change.
+**Resolution:** Fixed 2026-12-07 by /implement (spec step 4). `ReviewForm`
+captures `const [seed] = useState(existing)` and uses `seed` for the initial
+values, `hasComment`, and `saveReview`; `existing` is read only in that
+initializer, and the prop comment now describes this. `saveReview` branching is
+unchanged, so its unit tests (stars-only edit sends no comment request) still
+cover the edit paths. Awaiting `/audit` closure.

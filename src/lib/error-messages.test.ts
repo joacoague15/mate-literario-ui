@@ -23,6 +23,7 @@ describe('apiErrorMessage', () => {
     ['voting_closed', 'La votación de esa propuesta ya cerró.'],
     ['file_too_large', 'El archivo pesa más de 50 MB.'],
     ['storage_unavailable', 'No pudimos guardar o leer el archivo. Probá de nuevo en un rato.'],
+    ['already_commented', 'Ya dejaste una review de este libro. Recargá la pantalla para editarla.'],
   ])('maps %s', (code, message) => {
     expect(apiErrorMessage(apiError(code))).toBe(message)
   })

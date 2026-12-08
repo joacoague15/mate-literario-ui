@@ -5,6 +5,7 @@ type Schemas = components['schemas']
 export type Book = Schemas['Book']
 export type Proposal = Schemas['Proposal']
 export type RatingSummary = Schemas['RatingSummary']
+export type Comment = Schemas['Comment']
 
 /** Finds or adds a book by title + author; `200` (existing) and `201` (new) both return it. */
 export function createBook(token: string | undefined, body: Schemas['CreateBookRequest']): Promise<Book> {
@@ -37,4 +38,14 @@ export function getBook(token: string | undefined, bookId: string, signal?: Abor
 /** Average, count, my score, and every active member's review (score and comment). */
 export function getBookRating(token: string | undefined, bookId: string, signal?: AbortSignal): Promise<RatingSummary> {
   return apiFetch<RatingSummary>(`/v1/books/${encodeURIComponent(bookId)}/rating`, { token, signal })
+}
+
+/** Sets or replaces the caller's 1-10 score; retry-safe. A rating can't be removed. */
+export function rateBook(token: string | undefined, bookId: string, body: Schemas['RatingRequest']): Promise<RatingSummary> {
+  return apiFetch<RatingSummary>(`/v1/books/${encodeURIComponent(bookId)}/rating`, { method: 'PUT', body, token })
+}
+
+/** The caller's one live comment on the book; `409 already_commented` when they have one. */
+export function createComment(token: string | undefined, bookId: string, body: Schemas['CommentRequest']): Promise<Comment> {
+  return apiFetch<Comment>(`/v1/books/${encodeURIComponent(bookId)}/comments`, { method: 'POST', body, token })
 }

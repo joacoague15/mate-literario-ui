@@ -12,6 +12,7 @@ import { NotFoundPage } from '@/pages/NotFoundPage'
 import { ProfilePage } from '@/pages/ProfilePage'
 import { ProposalPage } from '@/pages/ProposalPage'
 import { ProposalsPage } from '@/pages/ProposalsPage'
+import { ReviewPage } from '@/pages/ReviewPage'
 import { SignUpPage } from '@/pages/SignUpPage'
 
 const router = createBrowserRouter([
@@ -35,6 +36,7 @@ const router = createBrowserRouter([
               { path: '/', element: <HomePage /> },
               { path: '/proposals', element: <ProposalsPage /> },
               { path: '/proposals/:id', element: <ProposalPage /> },
+              { path: '/proposals/:id/review', element: <ReviewPage /> },
               { path: '/profile', element: <ProfilePage /> },
             ],
           },

@@ -8,4 +8,4 @@
 - [x] 5. **Library of proposals** - the proposals as a pile of book spines with vote counts, loading more as you scroll, image proposal_screen as reference
 - [x] 6. **Propose a book** - "Proponer" button and empty-state action open a form: book name and author (required), cover URL (admins only); an existing open proposal counts as my vote
 - [x] 7. **Proposal page** - tapping a spine opens the proposal: cover (placeholder when missing), book, author, reading date, rating (5 stars, half steps) with the average, "Dejar review", and every member's review with their stars, single_proposal_screen.png as reference
-- [ ] 8. **Leave a review** - "Dejar review" opens a screen to set my rating (half star = 1 point) and write my review; if I already left one, it opens filled in and saves as an edit
+- [x] 8. **Leave a review** - "Dejar review" opens a screen to set my rating (half star = 1 point) and write my review; if I already left one, it opens filled in and saves as an edit
