@@ -10,5 +10,6 @@
 - [x] 7. **Proposal page** - tapping a spine opens the proposal: cover (placeholder when missing), book, author, reading date, rating (5 stars, half steps) with the average, "Dejar review", and every member's review with their stars, single_proposal_screen.png as reference
 - [x] 8. **Leave a review** - "Dejar review" opens a screen to set my rating (half star = 1 point) and write my review; if I already left one, it opens filled in and saves as an edit
 - [x] 9. **Home** - the Inicio tab: my level card above the club's reading pile, level_progress_component.png and proposal_screen.png as reference
-    - [x] 9a. **Level card** - "Nivel actual" and "Próximo nivel" as numbers, and a bar with my total XP toward the next level's threshold as "x / y pt"
+    - [x] 9a. **Level card** - "Nivel actual" as a number, and a bar with my total XP toward the next level's threshold as "x / y pt"
     - [x] 9b. **Reading pile** - currently reading and already read books as the proposals' spine pile, reading now first, then by reading start date, newest first, with undated readings last
+- [ ] 10. **Profile** - the Perfil tab: the Home level card at the top and a half-width "Reviews escritas" tile below it with my books_rated, always two digits, review_count.png as reference

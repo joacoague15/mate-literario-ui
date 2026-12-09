@@ -41,7 +41,7 @@ Current member: load who I am and whether I am an admin on start (`getCurrentMem
 
 Home
 
-Level card at the top: "Nivel actual: N", "Próximo nivel: N+1" (levels shown as numbers), and a bar with my total XP toward the next level's threshold, as "x / y pt" (`getProfile` for my user id). Reference: level_progress_component.png
+Level card at the top: "Nivel actual: N" (level shown as a number), and a bar with my total XP toward the next level's threshold, as "x / y pt" (`getProfile` for my user id). Reference: level_progress_component.png
 Below it, the club's reading pile: currently reading and already read books as the same spine pile as the proposals. The book being read now comes first, then readings by start date, newest first; readings with no start date go last
 The pile is put together in the UI: load every page of both shelves (`listLibrary` with `currently_reading` and `already_read`) and sort them, with no infinite scroll. The club has tens of books, not thousands; sorting on the server is a later option
 Tapping a spine opens its proposal page
@@ -90,7 +90,7 @@ Who came to a past meeting, by name (`listAttendances`)
 
 Profile
 
-My profile: display name, level, total XP, meetings attended, and progress to the next level (`getProfile`)
+My profile (Perfil tab): the same level card as Home at the top; below it a "Reviews escritas" tile with how many books I rated (`books_rated` from `getProfile`), always two digits ("06", "00"), half width and aligned left; "Cerrar sesión" stays at the bottom. Reference: review_count.png
 Level math (from the server): `level = 1 + floor(total_xp / 15)`; a proposal is worth 2 XP, a confirmed attendance 10 XP
 Other members’ profiles: opened by tapping a name (proposer, commenter, attendee)
 
@@ -188,7 +188,7 @@ Feel
 
 Warm and relaxed, like a book club over mate, not a productivity tool
 Covers carry the visual weight; text stays short
-Small moments of reward: the level and XP bar on Home, feedback when a vote lands
+Small moments of reward: the level and XP bar on Home and Profile, feedback when a vote lands
 
 Layout
 

@@ -1,6 +1,6 @@
 # Mate Literario - Project Overview
 
-<!-- blueprint:source-hash 6004aeac324c1b90a5825bb0c0f04b564dc41ad1f720fa2a2afd7d9ce5c09b96 -->
+<!-- blueprint:source-hash 657c25572b9645eeb426ffeee098da7ff824dac9c7a49755c3a0082378d84294 -->
 
 > "Mate Literario": a phone-first installable web app (PWA) for a friends' book club. Members see what the club is reading, propose books, review them, meet, and earn XP. It is a UI for the Mate Literario Go API.
 
@@ -40,21 +40,22 @@ Build plan order (from `build-plan.md`):
 7. **Proposal page** - tapping a spine opens it: cover, book, author, reading date, rating (5 stars, half steps) with the average, "Dejar review", and every member's review with stars. Reference: `single_proposal_screen.png`.
 8. **Leave a review** - "Dejar review" opens a screen to set my rating (half star = 1 point) and write my review; an existing review opens filled in and saves as an edit.
 9. **Home** - the Inicio tab: my level card above the club's reading pile. References: `level_progress_component.png`, `proposal_screen.png`.
-   - 9a. **Level card** - "Nivel actual" and "Próximo nivel" as numbers, and a bar with my total XP toward the next level's threshold as "x / y pt".
+   - 9a. **Level card** - "Nivel actual" as a number, and a bar with my total XP toward the next level's threshold as "x / y pt".
    - 9b. **Reading pile** - currently reading and already read books as the proposals' spine pile: reading now first, then by reading start date, newest first, undated readings last.
+10. **Profile** - the Perfil tab: the Home level card at the top and a half-width "Reviews escritas" tile below it with my `books_rated`, always two digits. Reference: `review_count.png`.
 
 v1 scope from `project-plan.md` that is not in the build plan yet (add items as designs land):
 
 - **Vote and unvote** from the proposed pile with one tap, optimistic update and rollback.
 - **Book page** (not designed) - files with sizes and download, delete my review, reading context (dates, meetings).
 - **Meetings** - a reading's meetings (date, time, place) and who attended a past one.
-- **Profile** - display name, level, total XP, meetings attended, progress to next level; other members' profiles by tapping a name.
+- **Other members' profiles** - opened by tapping a name (proposer, commenter, attendee).
 - **Admin** - start a reading (from a proposal or a catalog book, optional dates), finish it, set/remove cover, upload epub/pdf/mobi (up to 50 MB, replaces same format), create/edit meetings, confirm/unconfirm attendance, manage members (list, grant/revoke admin, remove with confirmation).
 - **PWA** - installable manifest (name "Mate Literario", placeholder icon), offline app shell with last loaded data plus an "offline" notice, "update available - reload" prompt, one-time iPhone install hint.
 
 Not in v1: push notifications and reminders, RSVP, offline actions with sync, in-app reader, automatic book metadata, dark mode, app store listing.
 
-## Feature contracts (6-9)
+## Feature contracts (6-10)
 
 **Propose a book (6)**
 
@@ -81,11 +82,17 @@ Not in v1: push notifications and reminders, RSVP, offline actions with sync, in
 **Home (9)**
 
 - Replaces the earlier "Now reading" Home: no current-book card, next meeting, or download on Home. Files and download stay with the Book page, meetings with Meetings.
-- **Level card (9a)** - top of the screen. Data: `getProfile` for my user id (from the session). Shows "Nivel actual: N" and "Próximo nivel: N+1" (numbers, no level names) and a bar of `total_xp` toward the next level's threshold, labeled "x / y pt" (for example 25 / 30 pt at level 2). Reference: `level_progress_component.png` (green `xp-fill` on the white `xp-track`).
+- **Level card (9a)** - top of the screen. Data: `getProfile` for my user id (from the session). Shows "Nivel actual: N" (a number, no level names) and a bar of `total_xp` toward the next level's threshold, labeled "x / y pt" (for example 25 / 30 pt at level 2). Reference: `level_progress_component.png` (green `xp-fill` on the white `xp-track`).
 - **Reading pile (9b)** - below the card, the same spine pile as Propuestas (reuse the pile component). Data: every page of `listLibrary` for `currently_reading` and for `already_read`, merged in the UI; no infinite scroll (the club has tens of books; a server-side sort is a later option).
 - Order: `currently_reading` entries first, then the rest by `reading.starts_on`, newest first; entries without a start date go last.
 - Tapping a spine opens its proposal page (`/proposals/:id`).
 - Empty state: when the club hasn't read anything yet, say so and point to the Propuestas tab.
+
+**Profile (10)**
+
+- The Perfil tab (`/profile`), for my own profile only. From the top: the same level card as Home (9a), then a "Reviews escritas" tile, then the existing "Cerrar sesión" button at the bottom (the app's only way to log out). The display name is no longer shown.
+- Tile: `books_rated` from `getProfile` for my user id (how many books I rated; it never goes down), shown with at least two digits ("06", "00"). The tile is half the column width, aligned left. Reference: `review_count.png` (thin-bordered rounded tile, small label, large light number).
+- The label is "Reviews escritas", as in the design, though the number counts ratings (a rating without written text counts too).
 
 ## Data model
 
@@ -105,7 +112,7 @@ The UI persists almost nothing; the API and its database are the source of truth
 
 **User** - `id`, `email`, `display_name`, `is_admin`, `created_at`. `Session` = `{ token, user }`. `MemberPage { users[], next_cursor }`.
 
-**Profile** - `user_id`, `display_name`, `meetings_attended` (>= 0), `total_xp` (>= 0), `level` (>= 1). Server rule: `level = 1 + floor(total_xp / 15)`; a proposal = 2 XP, a confirmed attendance = 10 XP.
+**Profile** - `user_id`, `display_name`, `meetings_attended` (>= 0), `books_rated` (>= 0; books the member rated, never decreases), `total_xp` (>= 0), `level` (>= 1). Server rule: `level = 1 + floor(total_xp / 15)`; a proposal = 2 XP, a confirmed attendance = 10 XP.
 
 **Book** - `id`, `title`, `author` (plain text, 1-200), `cover_url` (https URI or null; image source only, handle failed loads), `created_by`, `created_at`.
 
@@ -163,7 +170,7 @@ None. A free app for a friends' club: no ads, payments, or analytics.
 
 ## UI/UX
 
-Feel: warm and relaxed, a book club over mate, not a productivity tool. Covers carry the visual weight and text stays short. Small rewards: the XP bar, feedback when a vote lands. Style comes from `blueprint/reference/design/` (`auth_page.png`, `proposal_screen.png`, `single_proposal_screen.png`, `level_progress_component.png`); the images are references, not shipped assets.
+Feel: warm and relaxed, a book club over mate, not a productivity tool. Covers carry the visual weight and text stays short. Small rewards: the XP bar, feedback when a vote lands. Style comes from `blueprint/reference/design/` (`auth_page.png`, `proposal_screen.png`, `single_proposal_screen.png`, `level_progress_component.png`, `review_count.png`); the images are references, not shipped assets.
 
 Language: **Spanish (rioplatense)** for all UI copy.
 
@@ -175,7 +182,7 @@ Screens:
 - **Proposal page** - cover, book details, rating, reviews, "Dejar review".
 - **Leave a review** - star rating and review text.
 - **Book page** - files, delete my review, reading context (not designed).
-- **Profile** - mine and other members'; entry point to Members.
+- **Profile** - mine: level card, "Reviews escritas" tile, "Cerrar sesión"; other members' later; entry point to Members.
 - **Members** (admin only) - the one admin-only screen.
 
 > TODO: the plans don't name route paths for the proposal page and the review screen; settle them in Features 7 and 8.
@@ -209,6 +216,6 @@ Layout and behavior:
 
 > Known and deferred. Resolve them in the plans, then re-run /overview.
 
-- **Undesigned screens** - Book page, Meetings, Profile, Admin, and PWA wait for designs before entering the build plan.
+- **Undesigned screens** - Book page, Meetings, other members' profiles, Admin, and PWA wait for designs before entering the build plan.
 - **Voting on the pile** - tapping a spine now opens the proposal page, and spines show no votes for now, so one-tap voting needs its own control (on the spine or the proposal page) when voting is planned.
 - **Icon** - placeholder until designed.
