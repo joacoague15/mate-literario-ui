@@ -105,21 +105,3 @@ values, `hasComment`, and `saveReview`; `existing` is read only in that
 initializer, and the prop comment now describes this. `saveReview` branching is
 unchanged, so its unit tests (stars-only edit sends no comment request) still
 cover the edit paths. Awaiting `/audit` closure.
-
-### F-08 [P3] open - The project overview still says the pile shows vote counts and my vote
-
-**File:** blueprint/context/project-overview.md:163
-**Found:** 2026-12-09 by /audit (scope: current; lenses: quality, security, performance, tests)
-**Why it matters:** This fix removes every vote indicator from the spines, as
-the user decided on 2026-12-09. The overview, which agents load as product
-context, still describes the old pile: "the proposed pile of spines (title,
-vote count, my vote)" (line 163) and Feature 5 "with vote counts" (line 38,
-from `blueprint/build-plan.md` item 5). A later `/feature`, `/check`, or
-`/audit` reading it could treat the missing counts as a regression and put
-them back. The fix spec deliberately left the plans alone, since they are
-user-owned, so the code matches its spec; it is the context that drifted.
-**Suggested fix:** Needs the user's call. Either reword `build-plan.md` item 5
-and the Propuestas screen line in `project-plan.md` (for example, "votes
-hidden for now"), then rerun `/overview`; or accept this finding until voting
-is planned. No code change, and no current requirement is lost.
-**Resolution:**
