@@ -1,5 +1,8 @@
 import { ApiError } from '@/api/client'
 
+/** Shown for `409 book_not_read` and wherever reviewing is unavailable for that reason. */
+export const BOOK_NOT_READ_MESSAGE = 'Vas a poder dejar tu review cuando el club lea este libro.'
+
 const MESSAGES: Record<string, string> = {
   network_error: 'No pudimos conectar con el servidor. Revisá tu conexión y probá de nuevo.',
   unauthenticated: 'Tu sesión se cerró. Ingresá de nuevo.',
@@ -16,6 +19,7 @@ const MESSAGES: Record<string, string> = {
   file_too_large: 'El archivo pesa más de 50 MB.',
   storage_unavailable: 'No pudimos guardar o leer el archivo. Probá de nuevo en un rato.',
   already_commented: 'Ya dejaste una review de este libro. Recargá la pantalla para editarla.',
+  book_not_read: BOOK_NOT_READ_MESSAGE,
 }
 
 const GENERIC_MESSAGE = 'Algo salió mal. Probá de nuevo en un rato.'

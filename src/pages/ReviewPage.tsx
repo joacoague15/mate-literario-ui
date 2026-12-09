@@ -1,10 +1,11 @@
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
-import { myReview } from '@/components/proposals/review-form'
+import { canReview, myReview } from '@/components/proposals/review-form'
 import { ReviewForm } from '@/components/proposals/ReviewForm'
 import { useProposalPage } from '@/components/proposals/useProposalPage'
 import { BrandHeader } from '@/components/shell/BrandHeader'
 import { ErrorState } from '@/components/states/ErrorState'
 import { Skeleton } from '@/components/states/Skeleton'
+import { BOOK_NOT_READ_MESSAGE } from '@/lib/error-messages'
 import { useSession } from '@/lib/session'
 
 export function ReviewPage() {
@@ -24,7 +25,20 @@ export function ReviewPage() {
   const failed = [proposal, book, rating].find((query) => query.isError && !query.isFetching)
 
   let content
-  if (proposal.data && book.data && rating.data) {
+  if (proposal.data && !canReview(proposal.data.status)) {
+    // A direct visit or stale link to a book the club hasn't read: saving would get 409 book_not_read.
+    content = (
+      <div className="flex flex-col items-start gap-2">
+        <p className="text-sm text-muted-foreground">{BOOK_NOT_READ_MESSAGE}</p>
+        <Link
+          to={proposalPath}
+          className="inline-flex min-h-11 items-center rounded-sm text-sm underline underline-offset-3 outline-none focus-visible:ring-3 focus-visible:ring-ring"
+        >
+          Volver
+        </Link>
+      </div>
+    )
+  } else if (proposal.data && book.data && rating.data) {
     content = (
       <>
         <p className="-mt-4 text-sm wrap-break-word text-muted-foreground">{book.data.title}</p>

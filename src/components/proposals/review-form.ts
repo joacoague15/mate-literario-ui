@@ -1,4 +1,4 @@
-import { createComment, rateBook, type RatingSummary } from '@/api/books'
+import { createComment, rateBook, type Proposal, type RatingSummary } from '@/api/books'
 import { ApiError } from '@/api/client'
 import { updateComment } from '@/api/comments'
 import { apiErrorMessage, errorReference } from '@/lib/error-messages'
@@ -14,6 +14,14 @@ export function myReview(summary: Pick<RatingSummary, 'reviews'>, userId: string
   const entry = summary.reviews.find((review) => review.user_id === userId)
   if (!entry) return null
   return { score: entry.score, commentId: entry.comment?.id ?? null, body: entry.comment?.body ?? '' }
+}
+
+/**
+ * The server takes ratings and reviews only once the club is reading or has read the book
+ * (`409 book_not_read` otherwise). Judged by this proposal's status.
+ */
+export function canReview(status: Proposal['status']): boolean {
+  return status === 'currently_reading' || status === 'already_read'
 }
 
 export interface ReviewValues {

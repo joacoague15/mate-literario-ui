@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/api/client'
-import { myReview, reviewErrorMessage, reviewFormErrors, reviewSuccessMessage, saveReview } from './review-form'
+import { canReview, myReview, reviewErrorMessage, reviewFormErrors, reviewSuccessMessage, saveReview } from './review-form'
 
 const comment = { id: '41', body: 'Gran final.', created_at: '2026-12-07T21:33:07Z', edited_at: null }
 
@@ -55,6 +55,17 @@ describe('reviewFormErrors', () => {
   })
 })
 
+describe('canReview', () => {
+  it('allows reviewing a book the club is reading or has read', () => {
+    expect(canReview('currently_reading')).toBe(true)
+    expect(canReview('already_read')).toBe(true)
+  })
+
+  it('does not allow reviewing a book that is only proposed', () => {
+    expect(canReview('reading_proposal')).toBe(false)
+  })
+})
+
 describe('reviewErrorMessage', () => {
   it('names the length rule on a 422', () => {
     expect(reviewErrorMessage(new ApiError(422, 'validation_failed', 'too long', null))).toBe(
@@ -65,6 +76,12 @@ describe('reviewErrorMessage', () => {
   it('uses the shared message for already_commented', () => {
     expect(reviewErrorMessage(new ApiError(409, 'already_commented', 'dup', 'r1'))).toBe(
       'Ya dejaste una review de este libro. Recargá la pantalla para editarla.',
+    )
+  })
+
+  it('explains book_not_read without a reference', () => {
+    expect(reviewErrorMessage(new ApiError(409, 'book_not_read', 'not read', 'r2'))).toBe(
+      'Vas a poder dejar tu review cuando el club lea este libro.',
     )
   })
 
