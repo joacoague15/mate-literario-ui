@@ -165,7 +165,8 @@ export interface paths {
          * View a member's profile
          * @description Any member. Shows any active member's profile, including the caller's own.
          *     It shows the display name, how many meetings the member was confirmed
-         *     at, their total XP, and their level. The email is never returned.
+         *     at, how many books they rated, their total XP, and their level. The
+         *     email is never returned.
          */
         get: operations["getProfile"];
         put?: never;
@@ -1200,6 +1201,13 @@ export interface components {
              * @example 3
              */
             meetings_attended: number;
+            /**
+             * @description How many books the member rated (one rating per book). Every rating
+             *     counts, including ones on books that can no longer be rated. Ratings
+             *     cannot be removed, so this never goes down.
+             * @example 5
+             */
+            books_rated: number;
             /**
              * @description All XP awards minus reversals. A JSON number, unlike ids.
              * @example 34

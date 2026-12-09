@@ -8,6 +8,7 @@ const profile: Profile = {
   user_id: '7',
   display_name: 'Ana',
   meetings_attended: 3,
+  books_rated: 5,
   total_xp: 34,
   level: 3,
 }
