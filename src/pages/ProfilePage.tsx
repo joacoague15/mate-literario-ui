@@ -1,11 +1,13 @@
 import { useMutation } from '@tanstack/react-query'
 import { logOut } from '@/api/accounts'
+import { LevelCard } from '@/components/home/LevelCard'
+import { ReviewsTile } from '@/components/profile/ReviewsTile'
+import { BrandHeader } from '@/components/shell/BrandHeader'
 import { Button } from '@/components/ui/button'
 import { endSession } from '@/lib/query-client'
-import { getSession, useSession } from '@/lib/session'
+import { getSession } from '@/lib/session'
 
 export function ProfilePage() {
-  const session = useSession()
   // The device forgets the member even when the request fails: they asked to
   // leave this device, and a 401 means the token was already dead.
   const logout = useMutation({
@@ -17,17 +19,23 @@ export function ProfilePage() {
   })
 
   return (
-    <main className="flex flex-col items-start gap-4 px-6 pt-8">
-      <h1 className="text-2xl font-bold">Perfil</h1>
-      {session ? <p className="text-xl">{session.user.display_name}</p> : null}
-      <Button
-        variant="outline"
-        className="min-h-11 rounded-full px-6 text-base focus-visible:ring-ring"
-        disabled={logout.isPending}
-        onClick={() => logout.mutate()}
-      >
-        Cerrar sesión
-      </Button>
+    <main className="flex flex-col pb-12">
+      <BrandHeader />
+      <h1 className="sr-only">Perfil</h1>
+      <LevelCard />
+      <div className="mx-6 mt-4 grid grid-cols-2 gap-4">
+        <ReviewsTile />
+      </div>
+      <div className="mx-6 mt-8">
+        <Button
+          variant="outline"
+          className="min-h-11 rounded-full px-6 text-base focus-visible:ring-ring"
+          disabled={logout.isPending}
+          onClick={() => logout.mutate()}
+        >
+          Cerrar sesión
+        </Button>
+      </div>
     </main>
   )
 }

@@ -12,4 +12,4 @@
 - [x] 9. **Home** - the Inicio tab: my level card above the club's reading pile, level_progress_component.png and proposal_screen.png as reference
     - [x] 9a. **Level card** - "Nivel actual" as a number, and a bar with my total XP toward the next level's threshold as "x / y pt"
     - [x] 9b. **Reading pile** - currently reading and already read books as the proposals' spine pile, reading now first, then by reading start date, newest first, with undated readings last
-- [ ] 10. **Profile** - the Perfil tab: the Home level card at the top and a half-width "Reviews escritas" tile below it with my books_rated, always two digits, review_count.png as reference
+- [x] 10. **Profile** - the Perfil tab: the Home level card at the top and a half-width "Reviews escritas" tile below it with my books_rated, always two digits, review_count.png as reference
