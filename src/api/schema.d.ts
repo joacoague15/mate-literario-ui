@@ -622,12 +622,19 @@ export interface paths {
         put?: never;
         /**
          * Comment on a book
-         * @description Any member, on any book whatever its status. The caller is the author;
-         *     the request carries no user id. A member has at most one live comment
-         *     per book: their review of it. A second one is refused with `409`; edit
-         *     the existing comment with `PUT /v1/comments/{id}` instead. Deleting the
-         *     comment frees the slot for a new one. Retrying a request that may have
-         *     succeeded is safe: it gets `409` rather than a duplicate.
+         * @description Any member, on a book the club is reading or has read: one of its
+         *     proposals is `currently_reading` or `already_read`. A book that is
+         *     only proposed or only in the catalog is refused with `409`
+         *     `book_not_read`; comments already on such a book stay, and their
+         *     authors can still edit and delete them. The caller is the author; the
+         *     request carries no user id. A member has at most one live comment per
+         *     book: their review of it. A second one is refused with `409`
+         *     `already_commented`; edit the existing comment with
+         *     `PUT /v1/comments/{id}` instead. Deleting the comment frees the slot
+         *     for a new one. Retrying a request that may have succeeded is safe: it
+         *     gets `409` rather than a duplicate. Checks run in this order: `422`
+         *     (body), `404` (book), `409` `book_not_read`, `409`
+         *     `already_commented`.
          */
         post: operations["createComment"];
         delete?: never;
@@ -685,12 +692,18 @@ export interface paths {
         get: operations["getBookRating"];
         /**
          * Rate a book
-         * @description Any member, on any book whatever its status. Sets the caller's score,
-         *     or replaces it if they already rated the book; a member has at most
-         *     one rating per book, so retrying is safe. The caller is the rater; the
+         * @description Any member, on a book the club is reading or has read: one of its
+         *     proposals is `currently_reading` or `already_read`. A book that is
+         *     only proposed or only in the catalog is refused with `409`
+         *     `book_not_read`; ratings already on such a book stay in its summary
+         *     but cannot be changed until the club reads it. Sets the caller's
+         *     score, or replaces it if they already rated the book; a member has at
+         *     most one rating per book, so retrying is safe. The caller is the rater; the
          *     request carries no user id. A rating cannot be removed, only changed.
          *     A `score` that is not a JSON integer (a string, `7.5`) is answered
          *     with `400`; a missing, `null`, or out-of-range score with `422`.
+         *     Checks run in this order: `422` (score), `404` (book), `409`
+         *     `book_not_read`.
          */
         put: operations["rateBook"];
         post?: never;
@@ -1540,8 +1553,8 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
-        /** @description The caller already has a live comment on this book; edit it instead. Error code: `already_commented`, message `you have already commented on this book`. */
-        AlreadyCommented: {
+        /** @description The club is not reading this book and has not read it, so it cannot be reviewed yet. Error code: `book_not_read`, message `this book can be reviewed only once the club is reading it or has read it`. */
+        BookNotRead: {
             headers: {
                 [name: string]: unknown;
             };
@@ -2637,7 +2650,22 @@ export interface operations {
             400: components["responses"]["InvalidJSON"];
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["BookNotFound"];
-            409: components["responses"]["AlreadyCommented"];
+            /**
+             * @description Error code `book_not_read`, message `this book can be reviewed
+             *     only once the club is reading it or has read it`: the club is not
+             *     reading this book and has not read it; this is checked first.
+             *     Error code `already_commented`, message `you have already
+             *     commented on this book`: the caller already has a live comment on
+             *     this book; edit it instead.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             422: components["responses"]["ValidationFailed"];
             500: components["responses"]["Internal"];
         };
@@ -2758,6 +2786,7 @@ export interface operations {
             400: components["responses"]["InvalidJSON"];
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["BookNotFound"];
+            409: components["responses"]["BookNotRead"];
             422: components["responses"]["ValidationFailed"];
             500: components["responses"]["Internal"];
         };
