@@ -39,16 +39,17 @@ Stay logged in: the token never expires, so a member logs in once per device
 Session lost: any `401` clears the stored token and returns to log in
 Current member: load who I am and whether I am an admin on start (`getCurrentMember`)
 
-Home - "Now reading"
+Home
 
-The current book: cover, title, author, reading dates (`listLibrary` with `currently_reading`)
-Next meeting: date, time, and place of the next upcoming meeting (`listMeetings` for that reading)
-Download: one tap to get the file, choosing the format when there is more than one (`listBookFiles`, `getBookFileDownloadLink`)
-Empty state: when the club is reading nothing, point to the proposed shelf
+Level card at the top: "Nivel actual: N", "Próximo nivel: N+1" (levels shown as numbers), and a bar with my total XP toward the next level's threshold, as "x / y pt" (`getProfile` for my user id). Reference: level_progress_component.png
+Below it, the club's reading pile: currently reading and already read books as the same spine pile as the proposals. The book being read now comes first, then readings by start date, newest first; readings with no start date go last
+The pile is put together in the UI: load every page of both shelves (`listLibrary` with `currently_reading` and `already_read`) and sort them, with no infinite scroll. The club has tens of books, not thousands; sorting on the server is a later option
+Tapping a spine opens its proposal page
+Empty state: when the club hasn't read anything yet, say so and point to the Propuestas tab
 
 Library
 
-Shelves: Proposed, Reading now, Already read (`listLibrary`). Proposals are shown as a pile of book spines; the layout of the other shelves is not designed yet
+Shelves: Proposed, Reading now, Already read (`listLibrary`). Proposals are shown as a pile of book spines; Reading now and Already read are shown together on Home as one pile (see Home)
 Each spine on the proposed pile: the title only (vote count and my vote hidden for now); tapping it opens the proposal page
 Vote and unvote from the list with one tap, updated instantly (`voteForProposal`, `removeVote`)
 Long shelves load more as you scroll (cursor pagination)
@@ -143,7 +144,7 @@ Book files: downloaded straight from Supabase through the signed link, not throu
 
 Calculated in the UI
 
-Progress to next level: from `total_xp` and the 15-XP-per-level rule
+Progress to next level: `total_xp` toward the next level's threshold, 15 × level (for example 25 / 30 pt at level 2)
 Upcoming vs past meetings: from `scheduled_at` and the device’s clock
 Local dates and times: API timestamps are UTC; shown in the device’s time zone
 
@@ -187,7 +188,7 @@ Feel
 
 Warm and relaxed, like a book club over mate, not a productivity tool
 Covers carry the visual weight; text stays short
-Small moments of reward: the level and XP bar on the profile, feedback when a vote lands
+Small moments of reward: the level and XP bar on Home, feedback when a vote lands
 
 Layout
 

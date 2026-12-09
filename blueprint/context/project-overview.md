@@ -1,6 +1,6 @@
 # Mate Literario - Project Overview
 
-<!-- blueprint:source-hash 87a7d324bac43eb0ecd9753ca188c661d30463f6fab47e86a257d8a3cc00d380 -->
+<!-- blueprint:source-hash 6004aeac324c1b90a5825bb0c0f04b564dc41ad1f720fa2a2afd7d9ce5c09b96 -->
 
 > "Mate Literario": a phone-first installable web app (PWA) for a friends' book club. Members see what the club is reading, propose books, review them, meet, and earn XP. It is a UI for the Mate Literario Go API.
 
@@ -39,12 +39,13 @@ Build plan order (from `build-plan.md`):
 6. **Propose a book** - "Proponer" button and the empty pile's action open a form: book name and author (required), cover URL (admins only); an existing open proposal counts as my vote.
 7. **Proposal page** - tapping a spine opens it: cover, book, author, reading date, rating (5 stars, half steps) with the average, "Dejar review", and every member's review with stars. Reference: `single_proposal_screen.png`.
 8. **Leave a review** - "Dejar review" opens a screen to set my rating (half star = 1 point) and write my review; an existing review opens filled in and saves as an edit.
+9. **Home** - the Inicio tab: my level card above the club's reading pile. References: `level_progress_component.png`, `proposal_screen.png`.
+   - 9a. **Level card** - "Nivel actual" and "Próximo nivel" as numbers, and a bar with my total XP toward the next level's threshold as "x / y pt".
+   - 9b. **Reading pile** - currently reading and already read books as the proposals' spine pile: reading now first, then by reading start date, newest first, undated readings last.
 
 v1 scope from `project-plan.md` that is not in the build plan yet (add items as designs land):
 
 - **Vote and unvote** from the proposed pile with one tap, optimistic update and rollback.
-- **Home "Now reading"** - current book (cover, title, author, dates), next meeting, one-tap download with format choice, empty state pointing to the proposed pile.
-- **Other shelves** - Reading now and Already read (layout not designed).
 - **Book page** (not designed) - files with sizes and download, delete my review, reading context (dates, meetings).
 - **Meetings** - a reading's meetings (date, time, place) and who attended a past one.
 - **Profile** - display name, level, total XP, meetings attended, progress to next level; other members' profiles by tapping a name.
@@ -53,7 +54,7 @@ v1 scope from `project-plan.md` that is not in the build plan yet (add items as 
 
 Not in v1: push notifications and reminders, RSVP, offline actions with sync, in-app reader, automatic book metadata, dark mode, app store listing.
 
-## Feature contracts (6-8)
+## Feature contracts (6-9)
 
 **Propose a book (6)**
 
@@ -76,6 +77,15 @@ Not in v1: push notifications and reminders, RSVP, offline actions with sync, in
 - Its own screen. Rating: 5 stars, a half star = 1 point (API score 1-10); required (`rateBook`, replaces my score; retry-safe).
 - Review text: optional; one live comment per member per book (`createComment`; a second is `409 already_commented`). If I already have one, the screen opens with my score and text and saves through `updateComment`.
 - Back on the proposal page, my rating and review show up.
+
+**Home (9)**
+
+- Replaces the earlier "Now reading" Home: no current-book card, next meeting, or download on Home. Files and download stay with the Book page, meetings with Meetings.
+- **Level card (9a)** - top of the screen. Data: `getProfile` for my user id (from the session). Shows "Nivel actual: N" and "Próximo nivel: N+1" (numbers, no level names) and a bar of `total_xp` toward the next level's threshold, labeled "x / y pt" (for example 25 / 30 pt at level 2). Reference: `level_progress_component.png` (green `xp-fill` on the white `xp-track`).
+- **Reading pile (9b)** - below the card, the same spine pile as Propuestas (reuse the pile component). Data: every page of `listLibrary` for `currently_reading` and for `already_read`, merged in the UI; no infinite scroll (the club has tens of books; a server-side sort is a later option).
+- Order: `currently_reading` entries first, then the rest by `reading.starts_on`, newest first; entries without a start date go last.
+- Tapping a spine opens its proposal page (`/proposals/:id`).
+- Empty state: when the club hasn't read anything yet, say so and point to the Propuestas tab.
 
 ## Data model
 
@@ -128,7 +138,8 @@ Pagination: cursor based (`limit` 1-100, default 50; `cursor`; `next_cursor` nul
 ### Calculated in the UI
 
 - Stars from a 1-10 score: score / 2 in half steps; a half star is 1 point. Average shown out of 5 (average / 2).
-- Progress to next level from `total_xp` and the 15-XP rule.
+- Progress to next level: `total_xp` toward the next level's threshold, 15 × `level` (10 XP -> "10 / 15 pt", 25 XP -> "25 / 30 pt").
+- Home reading pile order: reading now first, then `starts_on` newest first, undated last.
 - Upcoming vs past meetings from `scheduled_at` and the device clock.
 - Local dates and times in the device time zone, via `Intl`.
 
@@ -152,14 +163,14 @@ None. A free app for a friends' club: no ads, payments, or analytics.
 
 ## UI/UX
 
-Feel: warm and relaxed, a book club over mate, not a productivity tool. Covers carry the visual weight and text stays short. Small rewards: the XP bar, feedback when a vote lands. Style comes from `blueprint/reference/design/` (`auth_page.png`, `proposal_screen.png`, `single_proposal_screen.png`); the images are references, not shipped assets.
+Feel: warm and relaxed, a book club over mate, not a productivity tool. Covers carry the visual weight and text stays short. Small rewards: the XP bar, feedback when a vote lands. Style comes from `blueprint/reference/design/` (`auth_page.png`, `proposal_screen.png`, `single_proposal_screen.png`, `level_progress_component.png`); the images are references, not shipped assets.
 
 Language: **Spanish (rioplatense)** for all UI copy.
 
 Screens:
 
 - **Log in / Sign up** - the only public screens.
-- **Home** - now reading, next meeting, download.
+- **Home** - my level card and the club's reading pile (reading now and already read).
 - **Propuestas** - the proposed pile of spines (title only; vote count and my vote hidden for now); "Proponer".
 - **Proposal page** - cover, book details, rating, reviews, "Dejar review".
 - **Leave a review** - star rating and review text.
@@ -198,6 +209,6 @@ Layout and behavior:
 
 > Known and deferred. Resolve them in the plans, then re-run /overview.
 
-- **Undesigned screens** - Home, Book page, Meetings, Profile, Admin, the other shelves, and PWA wait for designs before entering the build plan.
+- **Undesigned screens** - Book page, Meetings, Profile, Admin, and PWA wait for designs before entering the build plan.
 - **Voting on the pile** - tapping a spine now opens the proposal page, and spines show no votes for now, so one-tap voting needs its own control (on the spine or the proposal page) when voting is planned.
 - **Icon** - placeholder until designed.
