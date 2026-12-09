@@ -1,4 +1,5 @@
 import { LevelCard } from '@/components/home/LevelCard'
+import { ReadingPile } from '@/components/home/ReadingPile'
 import { BrandHeader } from '@/components/shell/BrandHeader'
 
 export function HomePage() {
@@ -7,6 +8,7 @@ export function HomePage() {
       <BrandHeader />
       <h1 className="sr-only">Inicio</h1>
       <LevelCard />
+      <ReadingPile />
     </main>
   )
 }

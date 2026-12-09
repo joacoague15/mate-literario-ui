@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from './client'
-import { listLibrary, nextLibraryCursor, type LibraryPage } from './library'
+import { listLibrary, listWholeShelf, nextLibraryCursor, type LibraryPage } from './library'
 
 const fetchMock = vi.fn<typeof fetch>()
 
@@ -80,6 +80,43 @@ describe('listLibrary', () => {
 
     expect(error).toBeInstanceOf(ApiError)
     expect(error).toMatchObject({ status: 401, code: 'unauthenticated' })
+  })
+})
+
+describe('listWholeShelf', () => {
+  const [entry] = page.entries
+  const second = { ...entry, proposal: { ...entry.proposal, id: '4' } }
+
+  it('makes one request of 100 when the first page is the last', async () => {
+    fetchMock.mockResolvedValue(json(200, { entries: [entry], next_cursor: null }))
+
+    await expect(listWholeShelf('t', 'already_read')).resolves.toEqual([entry])
+
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(lastRequest().url).toBe('http://api.test/v1/library?status=already_read&limit=100')
+    expect(lastRequest().headers.get('Authorization')).toBe('Bearer t')
+  })
+
+  it('follows the cursor and joins the pages in order', async () => {
+    fetchMock
+      .mockResolvedValueOnce(json(200, { entries: [entry], next_cursor: '5' }))
+      .mockResolvedValueOnce(json(200, { entries: [second], next_cursor: null }))
+
+    await expect(listWholeShelf('t', 'already_read')).resolves.toEqual([entry, second])
+
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(lastRequest().url).toBe('http://api.test/v1/library?status=already_read&limit=100&cursor=5')
+  })
+
+  it('rejects with the ApiError of a failed later page', async () => {
+    fetchMock
+      .mockResolvedValueOnce(json(200, { entries: [entry], next_cursor: '5' }))
+      .mockResolvedValueOnce(json(500, { error: { code: 'internal', message: 'boom' } }))
+
+    const error = await listWholeShelf('t', 'already_read').catch((e: unknown) => e)
+
+    expect(error).toBeInstanceOf(ApiError)
+    expect(error).toMatchObject({ status: 500, code: 'internal' })
   })
 })
 

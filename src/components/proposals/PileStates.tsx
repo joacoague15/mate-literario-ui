@@ -13,10 +13,10 @@ const SKELETON_SPINES = [
   'w-[87%] ml-[2%] h-10',
 ]
 
-export function PileSkeleton() {
+export function PileSkeleton({ label = 'Cargando propuestas' }: { label?: string }) {
   return (
     <div role="status" className="mt-6 flex flex-col gap-1 px-2">
-      <span className="sr-only">Cargando propuestas</span>
+      <span className="sr-only">{label}</span>
       {SKELETON_SPINES.map((shape) => (
         <Skeleton key={shape} className={shape} />
       ))}

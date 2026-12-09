@@ -74,9 +74,9 @@ export function PileEnd({ pageCount, hasNextPage, isFetchingNextPage, nextPageEr
   )
 }
 
-export function ProposalPile({ entries }: { entries: LibraryEntry[] }) {
+export function ProposalPile({ entries, label = 'Libros propuestos' }: { entries: LibraryEntry[]; label?: string }) {
   return (
-    <ol aria-label="Libros propuestos" className="mt-6 flex flex-col gap-1 px-2">
+    <ol aria-label={label} className="mt-6 flex flex-col gap-1 px-2">
       {entries.map((entry) => (
         <Spine key={entry.proposal.id} entry={entry} />
       ))}
