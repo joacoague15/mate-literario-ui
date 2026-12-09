@@ -12,7 +12,6 @@ function LevelCardView({ totalXp, level }: { totalXp: number; level: number }) {
       <p>
         Nivel actual: <span className="font-bold">{progress.level}</span>
       </p>
-      <p>Próximo nivel: {progress.nextLevel}</p>
       <div className="mt-2 flex items-center gap-3">
         <div
           role="progressbar"
@@ -38,13 +37,12 @@ function LevelCardSkeleton() {
     <div role="status" className={CARD}>
       <span className="sr-only">Cargando tu nivel</span>
       <Skeleton className="my-0.5 h-4 w-36" />
-      <Skeleton className="my-0.5 h-4 w-28" />
       <Skeleton className="mt-2 h-6 w-full rounded-full" />
     </div>
   )
 }
 
-/** My level, the next one, and my total XP toward it. */
+/** My level and my total XP toward the next one. */
 export function LevelCard() {
   const profile = useMyProfile()
 
