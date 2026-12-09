@@ -49,7 +49,7 @@ Empty state: when the club is reading nothing, point to the proposed shelf
 Library
 
 Shelves: Proposed, Reading now, Already read (`listLibrary`). Proposals are shown as a pile of book spines; the layout of the other shelves is not designed yet
-Each spine on the proposed pile: title, vote count, and my vote; tapping it opens the proposal page
+Each spine on the proposed pile: the title only (vote count and my vote hidden for now); tapping it opens the proposal page
 Vote and unvote from the list with one tap, updated instantly (`voteForProposal`, `removeVote`)
 Long shelves load more as you scroll (cursor pagination)
 

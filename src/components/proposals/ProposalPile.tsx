@@ -1,8 +1,7 @@
-import { Check, ChevronUp } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { Link } from 'react-router'
 import type { components } from '@/api/schema'
-import { spineLook, votesLabel } from '@/components/proposals/spine-look'
+import { spineLook } from '@/components/proposals/spine-look'
 import { ErrorState } from '@/components/states/ErrorState'
 import { cn } from '@/lib/utils'
 
@@ -11,34 +10,20 @@ type LibraryEntry = components['schemas']['LibraryEntry']
 function Spine({ entry }: { entry: LibraryEntry }) {
   const { proposal, book } = entry
   const look = spineLook(proposal.id)
-  const voted = proposal.voted
-  const Icon = voted ? Check : ChevronUp
   return (
     <li>
       <Link
         to={`/proposals/${encodeURIComponent(proposal.id)}`}
         className={cn(
-          'relative flex items-center justify-center rounded-xs px-12 py-1 text-center text-lg leading-tight wrap-break-word text-spine-ink',
+          'flex items-center justify-center rounded-xs px-4 py-1 text-center text-lg leading-tight wrap-break-word text-spine-ink',
           'outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-foreground',
           'active:brightness-92 motion-safe:active:translate-x-1.5',
           look.colorClass,
-          voted && 'ring-2 ring-ring ring-offset-3 ring-offset-background',
         )}
         // Spines are tappable, so never shorter than a 44 px touch target.
         style={{ width: `${look.widthPct}%`, marginLeft: `${look.offsetPct}%`, minHeight: `max(${look.heightRem}rem, 2.75rem)` }}
       >
         <span className="min-w-0">{book.title}</span>
-        <span className="sr-only">, {votesLabel(proposal.vote_count, voted)}</span>
-        <span
-          aria-hidden="true"
-          className={cn(
-            'absolute right-3 inline-flex items-center gap-0.5 text-xs font-bold',
-            voted && 'rounded-full bg-spine-ink px-2 text-primary',
-          )}
-        >
-          <Icon className="size-3.5" strokeWidth={2.2} />
-          {proposal.vote_count}
-        </span>
       </Link>
     </li>
   )

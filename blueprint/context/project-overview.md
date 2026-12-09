@@ -1,6 +1,6 @@
 # Mate Literario - Project Overview
 
-<!-- blueprint:source-hash 699016f4172e7110675b2e940bf2bdbfa356d1385ed3ee7534ee5d52be3e97f9 -->
+<!-- blueprint:source-hash 87a7d324bac43eb0ecd9753ca188c661d30463f6fab47e86a257d8a3cc00d380 -->
 
 > "Mate Literario": a phone-first installable web app (PWA) for a friends' book club. Members see what the club is reading, propose books, review them, meet, and earn XP. It is a UI for the Mate Literario Go API.
 
@@ -35,7 +35,7 @@ Build plan order (from `build-plan.md`):
 2. **Look and feel** - colors, type, and spacing from the reference images as the Tailwind and shadcn theme.
 3. **Accounts** - sign up, log in, log out, stay logged in, back to log in on `401`. Reference: `auth_page.png`.
 4. **App shell** - bottom tab bar (Inicio, Propuestas, Perfil), safe areas, shared loading/empty/error states with friendly messages per error code.
-5. **Library of proposals** - the open proposals as a pile of book spines with vote counts, loading more as you scroll. Reference: `proposal_screen.png`.
+5. **Library of proposals** - the open proposals as a pile of book spines (votes hidden for now), loading more as you scroll. Reference: `proposal_screen.png`.
 6. **Propose a book** - "Proponer" button and the empty pile's action open a form: book name and author (required), cover URL (admins only); an existing open proposal counts as my vote.
 7. **Proposal page** - tapping a spine opens it: cover, book, author, reading date, rating (5 stars, half steps) with the average, "Dejar review", and every member's review with stars. Reference: `single_proposal_screen.png`.
 8. **Leave a review** - "Dejar review" opens a screen to set my rating (half star = 1 point) and write my review; an existing review opens filled in and saves as an edit.
@@ -160,7 +160,7 @@ Screens:
 
 - **Log in / Sign up** - the only public screens.
 - **Home** - now reading, next meeting, download.
-- **Propuestas** - the proposed pile of spines (title, vote count, my vote); "Proponer".
+- **Propuestas** - the proposed pile of spines (title only; vote count and my vote hidden for now); "Proponer".
 - **Proposal page** - cover, book details, rating, reviews, "Dejar review".
 - **Leave a review** - star rating and review text.
 - **Book page** - files, delete my review, reading context (not designed).
@@ -199,5 +199,5 @@ Layout and behavior:
 > Known and deferred. Resolve them in the plans, then re-run /overview.
 
 - **Undesigned screens** - Home, Book page, Meetings, Profile, Admin, the other shelves, and PWA wait for designs before entering the build plan.
-- **Voting on the pile** - tapping a spine now opens the proposal page, so one-tap voting needs another control (the vote badge or the proposal page) when voting is planned.
+- **Voting on the pile** - tapping a spine now opens the proposal page, and spines show no votes for now, so one-tap voting needs its own control (on the spine or the proposal page) when voting is planned.
 - **Icon** - placeholder until designed.

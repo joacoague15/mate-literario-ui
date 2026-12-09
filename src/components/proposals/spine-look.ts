@@ -40,9 +40,3 @@ export function spineLook(id: string): SpineLook {
     heightRem: SPINE_HEIGHTS_PX[(h >>> 13) % SPINE_HEIGHTS_PX.length] / 16,
   }
 }
-
-/** Spoken vote text for a spine: "1 voto", "3 votos, votaste". */
-export function votesLabel(count: number, voted: boolean): string {
-  const votes = count === 1 ? '1 voto' : `${count} votos`
-  return voted ? `${votes}, votaste` : votes
-}
