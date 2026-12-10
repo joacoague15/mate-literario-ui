@@ -105,3 +105,35 @@ values, `hasComment`, and `saveReview`; `existing` is read only in that
 initializer, and the prop comment now describes this. `saveReview` branching is
 unchanged, so its unit tests (stars-only edit sends no comment request) still
 cover the edit paths. Awaiting `/audit` closure.
+
+### F-08 [P3] open - The level card's skeleton is 2 px taller than the loaded card
+
+**File:** src/components/home/LevelCard.tsx:38
+**Found:** 2026-12-10 by /audit (scope: current; all lenses)
+**Why it matters:** The spec asks the loading card to keep the loaded card's
+height. Both share `CARD` (`py-6`) and a 96 px icon column (`h-24`), so both
+inner heights are 144 px, but only the skeleton adds `border border-border`
+(1 px top and bottom). When the profile arrives, the card shrinks by 2 px and
+the reading pile below shifts up slightly.
+**Suggested fix:** Give the loaded `section` a matching transparent border
+(`border border-transparent`), or reduce the skeleton's vertical padding by the
+border width (`py-[calc(--spacing(6)-1px)]`). The first is simpler. No current
+requirement is lost.
+**Resolution:**
+
+### F-09 [P3] open - Coding standards' token list omits the level card colors
+
+**File:** blueprint/context/coding-standards.md:64
+**Found:** 2026-12-10 by /audit (scope: current; all lenses)
+**Why it matters:** The Styling section lists the project tokens and their
+uses. This work added `bg-level-gray`, reused the `bg-spine-*` colors for
+level card backgrounds, and made `LEVEL_COLOR_CLASSES` in
+`src/components/home/level-progress.ts` the single source of truth for level
+colors. The list doesn't mention any of this and still describes `spine-*` as
+"for book spines", so later work could hard-code a level color or miss the
+list.
+**Suggested fix:** Add one bullet under the project tokens, for example
+"`bg-level-gray` and the `bg-spine-*` colors for level card backgrounds, chosen
+only through `LEVEL_COLOR_CLASSES` / `levelColorClass` in
+`src/components/home/level-progress.ts`". No current requirement is lost.
+**Resolution:**

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { levelProgress, XP_PER_LEVEL } from './level-progress'
+import { LEVEL_COLOR_CLASSES, levelColorClass, levelProgress, XP_PER_LEVEL } from './level-progress'
 
 describe('levelProgress', () => {
   it('uses 15 XP per level', () => {
@@ -22,5 +22,25 @@ describe('levelProgress', () => {
 
   it('keeps the bar empty when the XP is negative', () => {
     expect(levelProgress(-3, 1).fraction).toBe(0)
+  })
+})
+
+describe('levelColorClass', () => {
+  it.each([
+    [1, 'bg-level-gray'],
+    [2, 'bg-spine-beige'],
+    [7, 'bg-spine-butter'],
+    [8, 'bg-level-gray'],
+    [9, 'bg-spine-beige'],
+  ])('colors level %i with %s', (level, colorClass) => {
+    expect(levelColorClass(level)).toBe(colorClass)
+  })
+
+  it('cycles through every color in order', () => {
+    expect(LEVEL_COLOR_CLASSES.map((_, i) => levelColorClass(i + 1))).toEqual([...LEVEL_COLOR_CLASSES])
+  })
+
+  it('uses the first color for a level below 1', () => {
+    expect(levelColorClass(0)).toBe('bg-level-gray')
   })
 })

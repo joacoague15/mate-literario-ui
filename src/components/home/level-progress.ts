@@ -22,3 +22,23 @@ export function levelProgress(totalXp: number, level: number): LevelProgress {
     fraction: Math.min(1, Math.max(0, totalXp / threshold)),
   }
 }
+
+/**
+ * Each level's card background, in order: level 1 is the first entry, and levels past the end
+ * start over. The single place to change level colors. Literal class names so Tailwind generates them.
+ */
+export const LEVEL_COLOR_CLASSES = [
+  'bg-level-gray',
+  'bg-spine-beige',
+  'bg-spine-sage',
+  'bg-spine-periwinkle',
+  'bg-spine-rose',
+  'bg-spine-sky',
+  'bg-spine-butter',
+] as const
+
+/** The card background for a level. A level below 1, which the API never sends, gets the first color. */
+export function levelColorClass(level: number): (typeof LEVEL_COLOR_CLASSES)[number] {
+  const index = Math.max(0, level - 1) % LEVEL_COLOR_CLASSES.length
+  return LEVEL_COLOR_CLASSES[index]
+}
