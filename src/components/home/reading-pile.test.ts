@@ -5,7 +5,7 @@ import { sortReadingPile } from './reading-pile'
 type Status = 'currently_reading' | 'already_read'
 
 /** An entry whose proposal id doubles as its name in assertions. */
-function entry(id: string, status: Status, startsOn: string | null, withReading = true): LibraryEntry {
+function entry(id: string, status: Status, startsOn: string | null): LibraryEntry {
   return {
     book: { id: `b${id}`, title: id, author: 'Autor', cover_url: null, created_by: '1', created_at: '2026-01-01T00:00:00Z' },
     proposal: {
@@ -18,19 +18,11 @@ function entry(id: string, status: Status, startsOn: string | null, withReading 
       created_at: '2026-01-01T00:00:00Z',
       vote_count: 0,
       voted: false,
+      picked_by: '1',
+      picked_at: '2026-01-01T00:00:00Z',
+      starts_on: startsOn,
+      ends_on: null,
     },
-    reading: withReading
-      ? {
-          id: `r${id}`,
-          proposal_id: id,
-          book_id: `b${id}`,
-          status,
-          starts_on: startsOn,
-          ends_on: null,
-          created_by: '1',
-          created_at: '2026-01-01T00:00:00Z',
-        }
-      : null,
   }
 }
 
@@ -56,13 +48,9 @@ describe('sortReadingPile', () => {
     expect(ids(sortReadingPile(pile))).toEqual(['november', 'july', 'march', 'last-year'])
   })
 
-  it('puts readings with no start date last, whether the date or the whole reading is missing', () => {
-    const pile = [
-      entry('no-date', 'already_read', null),
-      entry('dated', 'already_read', '2026-05-01'),
-      entry('no-reading', 'already_read', null, false),
-    ]
-    expect(ids(sortReadingPile(pile))).toEqual(['dated', 'no-date', 'no-reading'])
+  it('puts readings with no start date last', () => {
+    const pile = [entry('no-date', 'already_read', null), entry('dated', 'already_read', '2026-05-01')]
+    expect(ids(sortReadingPile(pile))).toEqual(['dated', 'no-date'])
   })
 
   it('keeps the incoming order for the same date and for undated readings', () => {

@@ -137,3 +137,20 @@ list.
 only through `LEVEL_COLOR_CLASSES` / `levelColorClass` in
 `src/components/home/level-progress.ts`". No current requirement is lost.
 **Resolution:**
+
+### F-10 [P2] unverified - The UI must not deploy before the server moves to the new contract
+
+**File:** src/components/home/reading-pile.ts:4
+**Found:** 2026-12-10 by /audit (scope: current; all lenses)
+**Why it matters:** The sort now reads `entry.proposal.starts_on`. A server
+still on the old contract sends no `starts_on` on proposals, so the value is
+`undefined`, not `null`. `sortReadingPile` checks undated entries with
+`=== null`, so `undefined` falls through to `aDate < bDate`, which is always
+`false`. Read books then come out in an arbitrary, unstable order (there's no
+crash). That only happens if the UI's `main` is pushed (deploying Render)
+while `https://mate-literario-server.onrender.com` still serves the old API.
+Not verified: which contract production serves right now.
+**Suggested fix:** No code change. Deploy the server's new contract before
+pushing this fix to `main`, then check the live Home pile. If production is
+already on the new contract, mark this `invalid`.
+**Resolution:**

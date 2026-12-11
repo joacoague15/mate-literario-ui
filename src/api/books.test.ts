@@ -34,6 +34,10 @@ const proposal: Proposal = {
   created_at: '2026-11-26T18:00:00Z',
   vote_count: 1,
   voted: true,
+  picked_by: null,
+  picked_at: null,
+  starts_on: null,
+  ends_on: null,
 }
 
 function json(status: number, body: unknown): Response {

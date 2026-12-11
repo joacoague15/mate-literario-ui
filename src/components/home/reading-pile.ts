@@ -1,7 +1,7 @@
 import type { LibraryEntry } from '@/api/library'
 
 function startsOn(entry: LibraryEntry): string | null {
-  return entry.reading?.starts_on ?? null
+  return entry.proposal.starts_on
 }
 
 /**

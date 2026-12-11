@@ -138,7 +138,7 @@ export interface paths {
          *     granted or revoked by someone else shows on the next call.
          *
          *     The email is returned only to its owner; this operation never returns
-         *     another member's account. For XP, level, and meetings attended, call
+         *     another member's account. For XP, level, and books attended, call
          *     `getProfile` with the returned `id`. `me` works only on this path: it
          *     is not accepted in place of an id anywhere else.
          *
@@ -164,8 +164,8 @@ export interface paths {
         /**
          * View a member's profile
          * @description Any member. Shows any active member's profile, including the caller's own.
-         *     It shows the display name, how many meetings the member was confirmed
-         *     at, how many books they rated, their total XP, and their level. The
+         *     It shows the display name, how many books the member was confirmed as
+         *     attending, how many books they rated, their total XP, and their level. The
          *     email is never returned.
          */
         get: operations["getProfile"];
@@ -400,13 +400,15 @@ export interface paths {
          *     reading is in progress.
          *
          *     Picking moves the proposal from `reading_proposal` to
-         *     `currently_reading` and creates its reading together. Its votes are
-         *     frozen from then on. Other open proposals are not touched.
+         *     `currently_reading` and sets its `picked_by` (the caller), `picked_at`,
+         *     `starts_on`, and `ends_on` together. Its votes are frozen from then on.
+         *     Other open proposals are not touched. The response is the picked
+         *     proposal; finish it with `PUT /v1/proposals/{id}/finished`.
          *
          *     With `book_id`, the book's open proposal is picked when it has one,
          *     keeping its proposer, pitch, and votes. Otherwise a proposal is created
-         *     for the reading with the admin as `proposed_by`, no pitch, no vote, and
-         *     no XP. Add the book first with `POST /v1/books`.
+         *     already picked, with the admin as `proposed_by` and `picked_by`, no
+         *     pitch, no vote, and no XP. Add the book first with `POST /v1/books`.
          *
          *     Retrying is safe: starting the reading that is already in progress
          *     returns it with `200`; the dates sent must still be valid but are not
@@ -425,27 +427,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/readings/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * View a reading
-         * @description Any member. Returns the reading whether it is in progress or finished.
-         */
-        get: operations["getReading"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/readings/{id}/finished": {
+    "/v1/proposals/{id}/finished": {
         parameters: {
             query?: never;
             header?: never;
@@ -455,12 +437,14 @@ export interface paths {
         get?: never;
         /**
          * Mark a reading as read
-         * @description Admins only. Moves the reading from `currently_reading` to
+         * @description Admins only. Moves the proposal from `currently_reading` to
          *     `already_read`, after which a new reading can start. `ends_on` is
-         *     stored when sent; otherwise the stored value is kept. Finishing a
-         *     finished reading changes nothing and returns it as it is (an `ends_on`
-         *     sent then must still be a valid date but is not stored), so retrying
-         *     is safe. A finished reading cannot be reopened.
+         *     stored when sent; otherwise the stored value is kept. Finishing an
+         *     `already_read` proposal changes nothing and returns it as it is (an
+         *     `ends_on` sent then must still be a valid date but is not stored), so
+         *     retrying is safe. A finished proposal cannot be reopened. A path id
+         *     that is not a positive integer is `404`, checked before the admin
+         *     check.
          */
         put: operations["finishReading"];
         post?: never;
@@ -496,7 +480,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/readings/{id}/meetings": {
+    "/v1/proposals/{id}/attendances": {
         parameters: {
             query?: never;
             header?: never;
@@ -504,63 +488,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List a reading's meetings
-         * @description Any member. All meetings of the reading, earliest `scheduled_at` first,
-         *     whether the reading is in progress or finished. Not paginated.
-         */
-        get: operations["listMeetings"];
-        put?: never;
-        /**
-         * Create a meeting
-         * @description Admins only. Adds a meeting to a reading that is in progress
-         *     (`currently_reading`). Every call creates a meeting, so sending the
-         *     same body twice creates two. A meeting cannot be deleted; fix a
-         *     mistake by editing it.
-         */
-        post: operations["createMeeting"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/meetings/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * View a meeting
-         * @description Any member. Returns the meeting whether its reading is in progress or finished.
-         */
-        get: operations["getMeeting"];
-        /**
-         * Edit a meeting
-         * @description Admins only. Replaces the meeting's time and location while its reading
-         *     is in progress (`currently_reading`). The body is the whole new state:
-         *     leaving `location` out clears it. Repeating the same edit is safe.
-         */
-        put: operations["updateMeeting"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/meetings/{id}/attendances": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List who attended a meeting
-         * @description Any member. Every confirmed attendance of the meeting, ordered by
-         *     `user_id`. Not paginated.
+         * List who attended a book
+         * @description Any member. Every confirmed attendance of the proposal, ordered by
+         *     `user_id`. Not paginated. A proposal still in `reading_proposal` has
+         *     none, so its list is empty.
          */
         get: operations["listAttendances"];
         put?: never;
@@ -571,7 +502,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/meetings/{id}/attendances/{user_id}": {
+    "/v1/proposals/{id}/attendances/{user_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -581,13 +512,15 @@ export interface paths {
         get?: never;
         /**
          * Confirm a member attended
-         * @description Admins only; no request body. Records that the member came to the
-         *     meeting and awards them 10 XP. Confirming a member who is already
-         *     confirmed changes nothing and returns the existing attendance (no
-         *     second award, and `confirmed_by` keeps the first admin), so retrying is
-         *     safe. An admin may confirm themselves. The meeting's time and its
-         *     reading's status are not checked. A member who has since been removed
-         *     is answered with `404`, even when they were confirmed before.
+         * @description Admins only; no request body. Records that the member took part in the
+         *     book the proposal is about and awards them 10 XP. The proposal must be
+         *     picked: `currently_reading` or `already_read`; a proposal still in
+         *     `reading_proposal` is answered with `409`. Each member has at most one
+         *     attendance per proposal. Confirming a member who is already confirmed
+         *     changes nothing and returns the existing attendance (no second award,
+         *     and `confirmed_by` keeps the first admin), so retrying is safe. An
+         *     admin may confirm themselves. A member who has since been removed is
+         *     answered with `404`, even when they were confirmed before.
          */
         put: operations["confirmAttendance"];
         post?: never;
@@ -998,6 +931,32 @@ export interface components {
              * @example true
              */
             voted: boolean;
+            /**
+             * @description Id of the admin who started the club reading this proposal (who may
+             *     since have been removed), or `null` while it is
+             *     `reading_proposal`. Set whenever the status is past
+             *     `reading_proposal`.
+             * @example 1
+             */
+            picked_by: string | null;
+            /**
+             * Format: date-time
+             * @description When the proposal was picked, or `null` while it is `reading_proposal`.
+             * @example 2026-11-27T18:00:00Z
+             */
+            picked_at: string | null;
+            /**
+             * Format: date
+             * @description First day of the reading, or `null` when not set. Always `null` while `reading_proposal`.
+             * @example 2026-12-01
+             */
+            starts_on: string | null;
+            /**
+             * Format: date
+             * @description Last day of the reading, or `null` when not set. Never before `starts_on`. Always `null` while `reading_proposal`.
+             * @example 2026-12-31
+             */
+            ends_on: string | null;
         };
         /** @description Exactly one of `proposal_id` and `book_id` is required. */
         StartReadingRequest: {
@@ -1030,60 +989,15 @@ export interface components {
         FinishReadingRequest: {
             /**
              * Format: date
-             * @description Last day of the reading, `YYYY-MM-DD`; not before the reading's
+             * @description Last day of the reading, `YYYY-MM-DD`; not before the proposal's
              *     `starts_on`. Missing or `null` keeps the stored value.
              * @example 2026-12-20
              */
             ends_on?: string | null;
         };
-        Reading: {
-            /** @example 2 */
-            id: string;
-            /**
-             * @description Id of the proposal this reading came from. Each proposal has at most one reading.
-             * @example 5
-             */
-            proposal_id: string;
-            /** @example 12 */
-            book_id: string;
-            /**
-             * @description The status of the reading's proposal; a reading has none of its own.
-             * @example currently_reading
-             * @enum {string}
-             */
-            status: "currently_reading" | "already_read";
-            /**
-             * Format: date
-             * @description First day of the reading, or `null` when not set.
-             * @example 2026-12-01
-             */
-            starts_on: string | null;
-            /**
-             * Format: date
-             * @description Last day of the reading, or `null` when not set. Never before `starts_on`.
-             * @example 2026-12-31
-             */
-            ends_on: string | null;
-            /**
-             * @description Id of the admin who started the reading (who may since have been removed).
-             * @example 1
-             */
-            created_by: string;
-            /**
-             * Format: date-time
-             * @example 2026-11-27T18:00:00Z
-             */
-            created_at: string;
-        };
         LibraryEntry: {
             book: components["schemas"]["Book"];
             proposal: components["schemas"]["Proposal"];
-            /**
-             * @description The reading that came from the proposal, or `null` when it has none,
-             *     which is every `reading_proposal` entry. Its `status` equals the
-             *     proposal's.
-             */
-            reading: components["schemas"]["Reading"] | null;
         };
         LibraryPage: {
             /** @description Always an array; empty when nothing has the status. */
@@ -1094,67 +1008,15 @@ export interface components {
              */
             next_cursor: string | null;
         };
-        MeetingRequest: {
-            /**
-             * Format: date-time
-             * @description When the meeting takes place: RFC 3339 with an offset or `Z`. The
-             *     instant is stored, to the second; the offset is not. Past times are
-             *     accepted. Missing, `null`, or not in that format is `422`.
-             * @example 2026-12-10T19:00:00-03:00
-             */
-            scheduled_at: string;
-            /**
-             * @description Where the meeting takes place. Surrounding spaces are trimmed; at
-             *     most 200 characters, no NUL. Missing, `null`, empty, or
-             *     whitespace-only means no location. Admin-entered plain text: a UI
-             *     must render it as text, never as HTML.
-             * @example Café Tortoni
-             */
-            location?: string | null;
-        };
-        Meeting: {
-            /** @example 4 */
-            id: string;
-            /**
-             * @description Id of the reading the meeting belongs to.
-             * @example 2
-             */
-            reading_id: string;
-            /**
-             * Format: date-time
-             * @description When the meeting takes place, in UTC.
-             * @example 2026-12-10T22:00:00Z
-             */
-            scheduled_at: string;
-            /**
-             * @description Where the meeting takes place, or `null` when not set. Admin-entered plain text; render as text, never as HTML.
-             * @example Café Tortoni
-             */
-            location: string | null;
-            /**
-             * @description Id of the admin who created the meeting (who may since have been removed). An edit does not change it.
-             * @example 1
-             */
-            created_by: string;
-            /**
-             * Format: date-time
-             * @example 2026-11-27T18:00:00Z
-             */
-            created_at: string;
-        };
-        MeetingList: {
-            /** @description Always an array; ordered by `scheduled_at`, then id. */
-            meetings: components["schemas"]["Meeting"][];
-        };
-        /** @description An admin's confirmation that a member came to a meeting. */
+        /** @description An admin's confirmation that a member took part in a picked proposal's book. */
         Attendance: {
             /**
              * @description Changes when an attendance is un-confirmed and confirmed again.
              * @example 42
              */
             id: string;
-            /** @example 4 */
-            meeting_id: string;
+            /** @example 5 */
+            proposal_id: string;
             /**
              * @description Id of the member who attended (who may since have been removed).
              * @example 7
@@ -1197,10 +1059,10 @@ export interface components {
              */
             display_name: string;
             /**
-             * @description Confirmed attendances. An un-confirmed attendance no longer counts.
+             * @description Confirmed attendances, at most one per picked proposal. An un-confirmed attendance no longer counts.
              * @example 3
              */
-            meetings_attended: number;
+            books_attended: number;
             /**
              * @description How many books the member rated (one rating per book). Every rating
              *     counts, including ones on books that can no longer be rated. Ratings
@@ -1474,24 +1336,6 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
-        /** @description No reading has this id. Error code: `not_found`, message `reading not found`. */
-        ReadingNotFound: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/json": components["schemas"]["Error"];
-            };
-        };
-        /** @description No meeting has this id. Error code: `not_found`, message `meeting not found`. */
-        MeetingNotFound: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/json": components["schemas"]["Error"];
-            };
-        };
         /**
          * @description No comment has this id, or it was deleted (your own deleted comment
          *     still answers `204` to a delete). Error code: `not_found`, message
@@ -1543,8 +1387,8 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
-        /** @description The reading is `already_read`; its meetings can no longer be created or edited. Error code: `reading_finished`. */
-        ReadingFinished: {
+        /** @description The proposal is still `reading_proposal`; attendance can be confirmed only once the club is reading the book or has read it. Error code: `proposal_not_picked`. */
+        ProposalNotPicked: {
             headers: {
                 [name: string]: unknown;
             };
@@ -1596,10 +1440,6 @@ export interface components {
         BookID: string;
         /** @description The proposal's id. Anything but a positive integer is answered with `404`. */
         ProposalID: string;
-        /** @description The reading's id. Anything but a positive integer is answered with `404`. */
-        ReadingID: string;
-        /** @description The meeting's id. Anything but a positive integer is answered with `404`. */
-        MeetingID: string;
         /** @description The member's user id. Anything but a positive integer is answered with `404`. */
         MemberIDPath: string;
         /** @description The comment's id. Anything but a positive integer is answered with `404`. */
@@ -2210,22 +2050,22 @@ export interface operations {
             };
         };
         responses: {
-            /** @description That proposal or book was already the current reading; it is returned unchanged. */
+            /** @description That proposal or book was already the current reading; its proposal is returned unchanged. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Reading"];
+                    "application/json": components["schemas"]["Proposal"];
                 };
             };
-            /** @description Reading started; its `status` is `currently_reading` and `created_by` is the caller. */
+            /** @description Reading started; the proposal's `status` is `currently_reading` and `picked_by` is the caller. */
             201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Reading"];
+                    "application/json": components["schemas"]["Proposal"];
                 };
             };
             400: components["responses"]["InvalidJSON"];
@@ -2257,39 +2097,13 @@ export interface operations {
             500: components["responses"]["Internal"];
         };
     };
-    getReading: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The reading's id. Anything but a positive integer is answered with `404`. */
-                id: components["parameters"]["ReadingID"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The reading. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Reading"];
-                };
-            };
-            401: components["responses"]["Unauthenticated"];
-            404: components["responses"]["ReadingNotFound"];
-            500: components["responses"]["Internal"];
-        };
-    };
     finishReading: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                /** @description The reading's id. Anything but a positive integer is answered with `404`. */
-                id: components["parameters"]["ReadingID"];
+                /** @description The proposal's id. Anything but a positive integer is answered with `404`. */
+                id: components["parameters"]["ProposalID"];
             };
             cookie?: never;
         };
@@ -2299,19 +2113,28 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The reading, with `status` `already_read`. */
+            /** @description The proposal, with `status` `already_read`. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Reading"];
+                    "application/json": components["schemas"]["Proposal"];
                 };
             };
             400: components["responses"]["InvalidJSON"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
-            404: components["responses"]["ReadingNotFound"];
+            404: components["responses"]["ProposalNotFound"];
+            /** @description The proposal is still `reading_proposal`: the club has not started reading it. Error code: `proposal_not_picked`, message `the club has not started reading this proposal`. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             422: components["responses"]["ValidationFailed"];
             500: components["responses"]["Internal"];
         };
@@ -2361,139 +2184,19 @@ export interface operations {
             500: components["responses"]["Internal"];
         };
     };
-    listMeetings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The reading's id. Anything but a positive integer is answered with `404`. */
-                id: components["parameters"]["ReadingID"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The reading's meetings; `meetings` is empty when it has none. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MeetingList"];
-                };
-            };
-            401: components["responses"]["Unauthenticated"];
-            404: components["responses"]["ReadingNotFound"];
-            500: components["responses"]["Internal"];
-        };
-    };
-    createMeeting: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The reading's id. Anything but a positive integer is answered with `404`. */
-                id: components["parameters"]["ReadingID"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MeetingRequest"];
-            };
-        };
-        responses: {
-            /** @description The new meeting. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Meeting"];
-                };
-            };
-            400: components["responses"]["InvalidJSON"];
-            401: components["responses"]["Unauthenticated"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["ReadingNotFound"];
-            409: components["responses"]["ReadingFinished"];
-            422: components["responses"]["ValidationFailed"];
-            500: components["responses"]["Internal"];
-        };
-    };
-    getMeeting: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The meeting's id. Anything but a positive integer is answered with `404`. */
-                id: components["parameters"]["MeetingID"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The meeting. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Meeting"];
-                };
-            };
-            401: components["responses"]["Unauthenticated"];
-            404: components["responses"]["MeetingNotFound"];
-            500: components["responses"]["Internal"];
-        };
-    };
-    updateMeeting: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The meeting's id. Anything but a positive integer is answered with `404`. */
-                id: components["parameters"]["MeetingID"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MeetingRequest"];
-            };
-        };
-        responses: {
-            /** @description The meeting after the edit. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Meeting"];
-                };
-            };
-            400: components["responses"]["InvalidJSON"];
-            401: components["responses"]["Unauthenticated"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["MeetingNotFound"];
-            409: components["responses"]["ReadingFinished"];
-            422: components["responses"]["ValidationFailed"];
-            500: components["responses"]["Internal"];
-        };
-    };
     listAttendances: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                /** @description The meeting's id. Anything but a positive integer is answered with `404`. */
-                id: components["parameters"]["MeetingID"];
+                /** @description The proposal's id. Anything but a positive integer is answered with `404`. */
+                id: components["parameters"]["ProposalID"];
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description The meeting's attendances; `attendances` is empty when nobody is confirmed. */
+            /** @description The proposal's attendances; `attendances` is empty when nobody is confirmed. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -2503,7 +2206,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthenticated"];
-            404: components["responses"]["MeetingNotFound"];
+            404: components["responses"]["ProposalNotFound"];
             500: components["responses"]["Internal"];
         };
     };
@@ -2512,8 +2215,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The meeting's id. Anything but a positive integer is answered with `404`. */
-                id: components["parameters"]["MeetingID"];
+                /** @description The proposal's id. Anything but a positive integer is answered with `404`. */
+                id: components["parameters"]["ProposalID"];
                 /** @description The member's user id. Anything but a positive integer is answered with `404`. */
                 user_id: components["parameters"]["MemberIDPath"];
             };
@@ -2533,10 +2236,10 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             /**
-             * @description Error code `not_found`. Message `meeting not found`: no meeting has
-             *     this id. Message `member not found`: `user_id` is not a positive
-             *     integer, or no active member has this user id (a removed member
-             *     counts as missing).
+             * @description Error code `not_found`. Message `proposal not found`: no proposal
+             *     has this id. Message `member not found`: `user_id` is not a
+             *     positive integer, or no active member has this user id (a removed
+             *     member counts as missing).
              */
             404: {
                 headers: {
@@ -2546,6 +2249,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            409: components["responses"]["ProposalNotPicked"];
             500: components["responses"]["Internal"];
         };
     };
@@ -2554,8 +2258,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The meeting's id. Anything but a positive integer is answered with `404`. */
-                id: components["parameters"]["MeetingID"];
+                /** @description The proposal's id. Anything but a positive integer is answered with `404`. */
+                id: components["parameters"]["ProposalID"];
                 /** @description The member's user id. Anything but a positive integer is answered with `404`. */
                 user_id: components["parameters"]["MemberIDPath"];
             };
@@ -2563,7 +2267,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The member is not confirmed for this meeting (now, or already). */
+            /** @description The member is not confirmed for this proposal (now, or already). */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -2573,9 +2277,9 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             /**
-             * @description Error code `not_found`. Message `meeting not found`: no meeting has
-             *     this id. Message `member not found`: `user_id` is not a positive
-             *     integer.
+             * @description Error code `not_found`. Message `proposal not found`: no proposal
+             *     has this id. Message `member not found`: `user_id` is not a
+             *     positive integer.
              */
             404: {
                 headers: {

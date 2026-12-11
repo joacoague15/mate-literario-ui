@@ -14,7 +14,7 @@ const MESSAGES: Record<string, string> = {
   last_admin: 'El club no puede quedarse sin admins. Nombrá a otra persona admin primero.',
   proposal_not_open: 'Esa propuesta ya se leyó.',
   reading_in_progress: 'El club ya está leyendo otro libro. Terminalo antes de empezar uno nuevo.',
-  reading_finished: 'Esa lectura ya terminó y sus juntadas no se pueden cambiar.',
+  proposal_not_picked: 'El club todavía no empezó a leer este libro.',
   voting_closed: 'La votación de esa propuesta ya cerró.',
   file_too_large: 'El archivo pesa más de 50 MB.',
   storage_unavailable: 'No pudimos guardar o leer el archivo. Probá de nuevo en un rato.',
