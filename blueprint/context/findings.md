@@ -154,3 +154,60 @@ Not verified: which contract production serves right now.
 pushing this fix to `main`, then check the live Home pile. If production is
 already on the new contract, mark this `invalid`.
 **Resolution:**
+
+### F-11 [P3] open - An earlier refresh can hand the checkboxes back to a stale attendance list
+
+**File:** src/components/attendance/useAttendanceToggles.ts:75
+**Found:** 2026-12-11 by /audit independent (scope: current; lenses: quality, security, performance, tests)
+**Why it matters:** `refreshWhenSettled` awaits both invalidations, then clears
+the sync map when `allSettled()` holds and the attendance query's `status` is
+`success`. It never checks that no tap happened while it waited. Reachable
+sequence: burst 1 settles and refresh #1 starts. The admin taps member B while
+#1 still waits on the `['profile']` refetch; `toggle` sees `allSettled()` and
+cancels the attendance refetch (`revert: true`, so the cached list goes back to
+its pre-burst-1 data). B's `PUT` lands before the profile refetch ends, B
+settles, and refresh #2 starts its own refetch. Now #1 resumes: everything is
+settled and `status` is still `success` (a background refetch keeps it), so it
+clears the map. Until #2's refetch lands, burst 1's members and B show the old
+list, and the count drops with them. The server is right and the screen
+self-corrects after one GET, so this is a flicker, not data loss. The hook glue
+has no unit test (the spec keeps tests on the pure `attendance-sync` functions),
+so nothing guards this.
+**Suggested fix:** Keep a burst counter in a ref, bump it in `toggle`, capture
+it at the top of `refreshWhenSettled`, and clear only if it is unchanged after
+the await. Nothing needs deleting, and no current requirement is lost.
+**Resolution:**
+
+### F-12 [P3] open - `listMembers` drops `limit` and `cursor` on Safari before 17
+
+**File:** src/api/members.ts:16
+**Found:** 2026-12-11 by /audit independent (scope: current; lenses: quality, security, performance, tests)
+**Why it matters:** `URLSearchParams.prototype.size` exists only from Safari 17
+(Chrome 113, Firefox 112). Vite's default build target
+(`baseline-widely-available`, no override in `vite.config.ts`) still covers
+Safari 16.4, and iPhone 8 and X stop at iOS 16. There `params.size` is
+`undefined`, so `search` is always empty: every request is plain `/v1/users`
+(server default of 50). With 50 or fewer active members this still works. With
+more, `listAllMembers` gets a non-null `next_cursor`, asks for page one again,
+and loops without end, so the sheet never leaves its loading state while the
+API is hit repeatedly. A friends' club is unlikely to pass 50 members, hence P3.
+**Suggested fix:** Test the serialized string instead of `size`, for example
+``const search = params.toString() ? `?${params}` : ''``. Nothing needs deleting,
+and no current requirement is lost. The existing `listMembers` tests keep
+covering it.
+**Resolution:**
+
+### F-13 [P3] open - The saving note leaks into the checkbox's accessible name
+
+**File:** src/components/members/MemberChecklist.tsx:33
+**Found:** 2026-12-11 by /audit (scope: current; all lenses)
+**Why it matters:** Each row's `<label>` names its checkbox, and the
+"Guardando…" span sits inside that label. While a save is in flight, the
+checkbox's accessible name becomes the label's whole text. The live check at
+`b73e175` measured it as "AnaGuardando…", with no space. A screen reader
+announces the run-together name, and the name changes again when the save
+lands. The project requires labeled inputs (UI/UX → Accessibility).
+**Suggested fix:** Add `aria-hidden="true"` to the "Guardando…" span, so the
+name stays the member's name. If the saving state should still be announced,
+set `aria-busy` on the checkbox while saving. No current requirement is lost.
+**Resolution:**

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import type { components } from '@/api/schema'
 import { spineLook } from '@/components/proposals/spine-look'
@@ -7,25 +7,38 @@ import { cn } from '@/lib/utils'
 
 type LibraryEntry = components['schemas']['LibraryEntry']
 
-function Spine({ entry }: { entry: LibraryEntry }) {
+/** Something rendered to the right of a spine, such as an admin control. */
+export type SpineAction = (entry: LibraryEntry) => ReactNode
+
+function Spine({ entry, action }: { entry: LibraryEntry; action?: SpineAction }) {
+  const link = <SpineLink entry={entry} />
+  if (!action) return <li>{link}</li>
+  // The spine keeps its width and offset inside the space left by the action's column.
+  return (
+    <li className="flex items-center gap-1">
+      <div className="min-w-0 flex-1">{link}</div>
+      {action(entry)}
+    </li>
+  )
+}
+
+function SpineLink({ entry }: { entry: LibraryEntry }) {
   const { proposal, book } = entry
   const look = spineLook(proposal.id)
   return (
-    <li>
-      <Link
-        to={`/proposals/${encodeURIComponent(proposal.id)}`}
-        className={cn(
-          'flex items-center justify-center rounded-xs px-4 py-1 text-center text-lg leading-tight wrap-break-word text-spine-ink',
-          'outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-foreground',
-          'active:brightness-92 motion-safe:active:translate-x-1.5',
-          look.colorClass,
-        )}
-        // Spines are tappable, so never shorter than a 44 px touch target.
-        style={{ width: `${look.widthPct}%`, marginLeft: `${look.offsetPct}%`, minHeight: `max(${look.heightRem}rem, 2.75rem)` }}
-      >
-        <span className="min-w-0">{book.title}</span>
-      </Link>
-    </li>
+    <Link
+      to={`/proposals/${encodeURIComponent(proposal.id)}`}
+      className={cn(
+        'flex items-center justify-center rounded-xs px-4 py-1 text-center text-lg leading-tight wrap-break-word text-spine-ink',
+        'outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-foreground',
+        'active:brightness-92 motion-safe:active:translate-x-1.5',
+        look.colorClass,
+      )}
+      // Spines are tappable, so never shorter than a 44 px touch target.
+      style={{ width: `${look.widthPct}%`, marginLeft: `${look.offsetPct}%`, minHeight: `max(${look.heightRem}rem, 2.75rem)` }}
+    >
+      <span className="min-w-0">{book.title}</span>
+    </Link>
   )
 }
 
@@ -74,11 +87,18 @@ export function PileEnd({ pageCount, hasNextPage, isFetchingNextPage, nextPageEr
   )
 }
 
-export function ProposalPile({ entries, label = 'Libros propuestos' }: { entries: LibraryEntry[]; label?: string }) {
+interface ProposalPileProps {
+  entries: LibraryEntry[]
+  label?: string
+  /** Rendered to the right of each spine; without it the pile is spines only. */
+  action?: SpineAction
+}
+
+export function ProposalPile({ entries, label = 'Libros propuestos', action }: ProposalPileProps) {
   return (
     <ol aria-label={label} className="mt-6 flex flex-col gap-1 px-2">
       {entries.map((entry) => (
-        <Spine key={entry.proposal.id} entry={entry} />
+        <Spine key={entry.proposal.id} entry={entry} action={action} />
       ))}
     </ol>
   )
