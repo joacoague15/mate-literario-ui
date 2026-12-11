@@ -1,3 +1,5 @@
+import { PILE_MOTION } from '@/components/proposals/pile-motion'
+
 /** Literal class names so Tailwind generates them. */
 export const SPINE_COLOR_CLASSES = [
   'bg-spine-beige',
@@ -26,6 +28,27 @@ function hash(text: string): number {
     h = Math.imul(h, 0x01000193)
   }
   return h >>> 0
+}
+
+export interface SpineMotion {
+  side: (typeof PILE_MOTION.sides)[number]
+  introDurationMs: number
+  timedDurationMs: number
+}
+
+/** An integer in [min, max], spread by the low digits of a hash. */
+function pick(h: number, range: { min: number; max: number }): number {
+  return Math.round(range.min + ((h % 1000) / 999) * (range.max - range.min))
+}
+
+/** A spine's slide-in side and speeds, fixed by the proposal id like its look. */
+export function spineMotion(id: string): SpineMotion {
+  const h = hash(`${id}:motion`)
+  return {
+    side: PILE_MOTION.sides[h % PILE_MOTION.sides.length],
+    introDurationMs: pick(h >>> 14, PILE_MOTION.intro.durationMs),
+    timedDurationMs: pick(h >>> 14, PILE_MOTION.timed.durationMs),
+  }
 }
 
 /** A spine's look, fixed by the proposal id so it never reshuffles on refetch or when more pages load. */

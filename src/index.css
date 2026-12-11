@@ -76,6 +76,29 @@
     }
 }
 
+/* Spine pile slide-in (feature 12, prototypes/pile-animation.html). Rows get data-pile-motion from
+   usePileMotion; every value comes from PILE_MOTION through the --pile-* variables set in ProposalPile.
+   `backwards` holds the start frame through the delay and releases at the end, so the tap nudge still works. */
+@keyframes pile-slide-in {
+    from {
+        translate: var(--pile-from) 0;
+        opacity: var(--pile-from-opacity);
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    [data-pile-motion="intro"] [data-pile-spine] {
+        animation: pile-slide-in var(--pile-intro-duration) var(--pile-easing) var(--pile-delay) backwards;
+    }
+    [data-pile-motion="waiting"] [data-pile-spine] {
+        translate: var(--pile-from) 0;
+        opacity: var(--pile-from-opacity);
+    }
+    [data-pile-motion="timed"] [data-pile-spine] {
+        animation: pile-slide-in var(--pile-timed-duration) var(--pile-easing) var(--pile-timed-delay) backwards;
+    }
+}
+
 /* Mate Literario palette, from the approved prototype (prototypes/theme.css). */
 :root {
     --background: #2b2b2b;

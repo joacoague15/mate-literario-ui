@@ -1,7 +1,9 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import type { components } from '@/api/schema'
-import { spineLook } from '@/components/proposals/spine-look'
+import { PILE_MOTION } from '@/components/proposals/pile-motion'
+import { spineLook, spineMotion } from '@/components/proposals/spine-look'
+import { usePileMotion } from '@/components/proposals/usePileMotion'
 import { ErrorState } from '@/components/states/ErrorState'
 import { cn } from '@/lib/utils'
 
@@ -25,8 +27,10 @@ function Spine({ entry, action }: { entry: LibraryEntry; action?: SpineAction })
 function SpineLink({ entry }: { entry: LibraryEntry }) {
   const { proposal, book } = entry
   const look = spineLook(proposal.id)
+  const motion = spineMotion(proposal.id)
   return (
     <Link
+      data-pile-spine
       to={`/proposals/${encodeURIComponent(proposal.id)}`}
       className={cn(
         'flex items-center justify-center rounded-xs px-4 py-1 text-center text-lg leading-tight wrap-break-word text-spine-ink',
@@ -35,7 +39,17 @@ function SpineLink({ entry }: { entry: LibraryEntry }) {
         look.colorClass,
       )}
       // Spines are tappable, so never shorter than a 44 px touch target.
-      style={{ width: `${look.widthPct}%`, marginLeft: `${look.offsetPct}%`, minHeight: `max(${look.heightRem}rem, 2.75rem)` }}
+      style={
+        {
+          width: `${look.widthPct}%`,
+          marginLeft: `${look.offsetPct}%`,
+          minHeight: `max(${look.heightRem}rem, 2.75rem)`,
+          // Slide-in values for index.css: start offset as a share of the spine's own width, and its speeds.
+          '--pile-from': `${(motion.side === 'left' ? -1 : 1) * PILE_MOTION.distancePct}%`,
+          '--pile-intro-duration': `${motion.introDurationMs}ms`,
+          '--pile-timed-duration': `${motion.timedDurationMs}ms`,
+        } as CSSProperties
+      }
     >
       <span className="min-w-0">{book.title}</span>
     </Link>
@@ -94,9 +108,18 @@ interface ProposalPileProps {
   action?: SpineAction
 }
 
+/** Shared slide-in values for index.css, from PILE_MOTION. */
+const PILE_MOTION_STYLE = {
+  '--pile-from-opacity': PILE_MOTION.fromOpacity,
+  '--pile-easing': PILE_MOTION.easing,
+  '--pile-timed-delay': `${PILE_MOTION.timed.delayMs}ms`,
+} as CSSProperties
+
 export function ProposalPile({ entries, label = 'Libros propuestos', action }: ProposalPileProps) {
+  const pileRef = usePileMotion(entries)
+  // Clipping sideways keeps parked and sliding spines from adding a horizontal scrollbar.
   return (
-    <ol aria-label={label} className="mt-6 flex flex-col gap-1 px-2">
+    <ol ref={pileRef} aria-label={label} className="mt-6 flex flex-col gap-1 overflow-x-clip px-2" style={PILE_MOTION_STYLE}>
       {entries.map((entry) => (
         <Spine key={entry.proposal.id} entry={entry} action={action} />
       ))}
