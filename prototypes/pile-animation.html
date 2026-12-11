@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Mate Literario - Animación de la pila (prototipo)</title>
+  <link rel="stylesheet" href="theme.css" />
+  <script>
+    /* ------------------------------------------------------------------
+       PILE_MOTION - the source of truth for the pile animation.
+       In the app this becomes one constants file (for example
+       src/components/proposals/pile-motion.ts). Change a value here and
+       reload to try it.
+       ------------------------------------------------------------------ */
+    const PILE_MOTION = {
+      /* How books below the first screen arrive:
+         'scroll' - the slide follows the scroll (stops when you stop, reverses going up);
+         'timed'  - once a book enters the screen, it waits `timed.delayMs`, then slides
+                    in on its own timer. Works on every browser. */
+      mode: 'timed',
+      /* Which sides a book can slide in from. Each book picks one, fixed by its id. */
+      sides: ['left', 'right'],
+      /* How far off its resting place a book starts, as a share of its own width. */
+      distancePct: 115,
+      /* Scroll: a book starts moving when its top edge enters the bottom of the
+         screen and has landed once this share of its height has entered.
+         Each book picks a value in [min, max], so books land at different speeds.
+         Lower = lands after less scrolling. Over 100 means the book is still
+         sliding after it has fully entered. */
+      scrollLandPct: { min: 70, max: 180 },
+      /* Timed mode only. */
+      timed: {
+        delayMs: 200,                       /* wait after a book enters the screen */
+        durationMs: { min: 380, max: 720 }, /* each book picks a duration in this range */
+        once: true,                         /* true: slide in once and stay; false: again on every re-entry */
+      },
+      /* Intro: books visible when the page opens slide in on their own, top to bottom. */
+      intro: {
+        durationMs: { min: 380, max: 720 }, /* each book picks a duration in this range */
+        staggerMs: 70,                      /* delay between one book and the next */
+      },
+      /* Starting opacity, so a book fades in a little while it slides. 1 = no fade. */
+      fromOpacity: 0.2,
+      /* Easing for both the intro and the scroll. Ease-out: fast start, soft landing. */
+      easing: 'cubic-bezier(0.22, 0.9, 0.3, 1)',
+    }
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh;
+      background: var(--bg-deep); color: var(--text);
+      font-family: var(--font-sans); font-weight: var(--weight-regular);
+      line-height: var(--leading);
+    }
+
+    /* prototype chrome (not part of the app) */
+    .controls { display: flex; gap: var(--space-2); justify-content: center; align-items: center; padding: var(--space-4) var(--space-4) var(--space-2); flex-wrap: wrap; }
+    .controls button {
+      font: inherit; font-size: var(--text-sm); color: var(--text-muted); background: transparent;
+      border: var(--border-width) solid var(--border); border-radius: var(--radius-pill);
+      padding: var(--space-1) var(--space-4); cursor: pointer;
+    }
+    .controls button:hover { color: var(--text); border-color: var(--text-muted); }
+    .controls button[aria-pressed="true"] { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); }
+    .support { font-size: var(--text-xs); border-radius: var(--radius-pill); padding: 2px var(--space-3); }
+    .support.yes { color: var(--accent-ink); background: var(--success); }
+    .support.no { color: var(--accent-ink); background: var(--danger); }
+    .note { max-width: 520px; margin: 0 auto var(--space-4); padding: 0 var(--space-4); color: var(--text-faint); font-size: var(--text-xs); text-align: center; }
+    .phone {
+      position: relative; width: var(--column-max); height: 820px; margin: 0 auto var(--space-7);
+      background: var(--bg); border-radius: 28px; overflow: hidden; box-shadow: var(--shadow-float);
+    }
+    .scroll { height: 100%; overflow-y: auto; overflow-x: hidden; padding-bottom: var(--space-7); }
+
+    .topbar { padding: var(--space-4) var(--space-4) var(--space-2); text-align: center; font-size: var(--text-sm); font-weight: var(--weight-medium); }
+    .heading { margin: var(--space-4) var(--space-5) 0; font-size: var(--text-xl); font-weight: var(--weight-medium); }
+
+    /* the pile, as in the app */
+    .pile { list-style: none; margin: var(--space-5) 0 0; padding: 0 var(--space-2); display: flex; flex-direction: column; gap: var(--space-1); }
+    .spine {
+      display: flex; align-items: center; justify-content: center;
+      width: var(--w); min-height: max(var(--h), var(--touch)); margin-left: var(--x);
+      padding: var(--space-1) var(--space-4);
+      font-size: var(--text-lg); color: var(--spine-ink); text-decoration: none; text-align: center; line-height: 1.15;
+      border-radius: var(--radius-spine);
+    }
+    .spine:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+    .beige { background: var(--spine-beige); }
+    .sage { background: var(--spine-sage); }
+    .periwinkle { background: var(--spine-periwinkle); }
+    .rose { background: var(--spine-rose); }
+    .sky { background: var(--spine-sky); }
+    .butter { background: var(--spine-butter); }
+    .pile-end { text-align: center; color: var(--text-faint); font-size: var(--text-xs); margin: var(--space-5) 0 0; }
+
+    /* ---- the animation ----
+       Each spine gets, from PILE_MOTION and its id:
+       --from    starting offset (negative = from the left, positive = from the right)
+       --land    how much of the spine must enter before it has landed (scroll)
+       --dur     intro duration, --delay intro delay */
+    @keyframes slide-in {
+      from { translate: var(--from) 0; opacity: var(--from-opacity); }
+      to { translate: 0 0; opacity: 1; }
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      /* intro: books visible on load, time-based, top to bottom */
+      .spine.intro {
+        animation: slide-in var(--dur) var(--easing) var(--delay) both;
+      }
+      /* timed: off to the side until the book enters the screen and its delay passes */
+      .spine.waiting {
+        translate: var(--from) 0;
+        opacity: var(--from-opacity);
+      }
+      /* scroll: every other book, its progress tied to the scroll */
+      @supports (animation-timeline: view()) {
+        .spine.scroll-in {
+          animation: slide-in linear both;
+          animation-duration: auto;
+          animation-timing-function: var(--easing);
+          animation-timeline: view();
+          animation-range: entry 0% entry var(--land);
+        }
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="controls" role="group" aria-label="Modo">
+    <button class="mode" data-mode="scroll">Sigue el scroll</button>
+    <button class="mode" data-mode="timed">Con demora</button>
+    <button id="once" hidden></button>
+  </div>
+  <div class="controls">
+    <button id="replay">Repetir intro</button>
+    <button id="shuffle">Barajar lados y velocidades</button>
+    <span id="support" class="support"></span>
+  </div>
+  <p class="note">
+    Scrolleá dentro del teléfono. Los libros visibles al abrir entran solos. En "Sigue el scroll", el resto entra a medida que scrolleás y vuelve a salir si scrolleás hacia arriba. En "Con demora", cada libro espera un momento al aparecer (<code>timed.delayMs</code>) y entra solo.
+    Los valores están en <code>PILE_MOTION</code>, arriba de todo en este archivo. "Barajar" simula otros ids: en la app, el lado y la velocidad de cada libro quedan fijos por su id.
+  </p>
+
+  <main class="phone">
+    <div class="scroll" id="scroller">
+      <header class="topbar">Mate Literario</header>
+      <h1 class="heading">Propuestas</h1>
+      <ol class="pile" id="pile" aria-label="Libros propuestos"></ol>
+      <p class="pile-end">No hay más propuestas.</p>
+    </div>
+  </main>
+
+  <script>
+    const TITLES = [
+      'Rayuela', 'Ficciones', 'Pedro Páramo', 'Sobre héroes y tumbas', 'Nuestra parte de noche',
+      'Distancia de rescate', 'El túnel', 'Boquitas pintadas', 'Kentukis', 'Las cosas que perdimos en el fuego',
+      'Cadáver exquisito', 'La uruguaya', 'Los años', 'Como agua para chocolate', 'El Aleph',
+      'Mendel el de los libros', 'Sputnik, mi amor', 'Rabia', 'Cien años de soledad', 'La invención de Morel',
+      'Ensayo sobre la ceguera', 'Tokio blues', 'El amor en los tiempos del cólera', 'Los detectives salvajes', 'Las primas',
+      'Mi planta de naranja lima', 'Temporada de huracanes', 'El infinito en un junco', 'Las malas', 'Pájaros en la boca',
+    ]
+    const COLORS = ['beige', 'sage', 'periwinkle', 'rose', 'sky', 'butter']
+    const HEIGHTS = [32, 38, 40, 40, 40, 52, 54, 56, 74]
+
+    /* 32-bit FNV-1a, the same hash the app's spineLook uses */
+    function hash(text) {
+      let h = 0x811c9dc5
+      for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193) }
+      return h >>> 0
+    }
+    const pick = (h, range) => range.min + (h % 1000) / 999 * (range.max - range.min)
+
+    let seed = 0
+    let mode = PILE_MOTION.mode
+    let once = PILE_MOTION.timed.once
+    let observer = null
+    const supportsScroll = CSS.supports('animation-timeline: view()')
+    const support = document.getElementById('support')
+    support.textContent = supportsScroll ? 'Tu navegador anima con el scroll' : 'Tu navegador no anima con el scroll: así lo vería un iPhone viejo'
+    support.className = 'support ' + (supportsScroll ? 'yes' : 'no')
+
+    const root = document.documentElement.style
+    root.setProperty('--easing', PILE_MOTION.easing)
+    root.setProperty('--from-opacity', PILE_MOTION.fromOpacity)
+
+    function render() {
+      const pile = document.getElementById('pile')
+      const scroller = document.getElementById('scroller')
+      scroller.scrollTop = 0
+      pile.innerHTML = ''
+      TITLES.forEach((title, i) => {
+        const id = String(i + 1)
+        const look = hash(id)                    // fixed look, like spineLook(id)
+        const motion = hash(id + ':motion:' + seed) // side and speed
+        const width = 76 + ((look >>> 3) % 13)
+        const maxOffset = Math.min(15, 99 - width)
+        const side = PILE_MOTION.sides[motion % PILE_MOTION.sides.length]
+        const li = document.createElement('li')
+        const a = document.createElement('a')
+        a.href = '#'
+        a.className = 'spine ' + COLORS[look % COLORS.length]
+        a.textContent = title
+        a.style.setProperty('--w', width + '%')
+        a.style.setProperty('--x', ((look >>> 8) % (maxOffset + 1)) + '%')
+        a.style.setProperty('--h', HEIGHTS[(look >>> 13) % HEIGHTS.length] + 'px')
+        a.style.setProperty('--from', (side === 'left' ? -1 : 1) * PILE_MOTION.distancePct + '%')
+        a.style.setProperty('--land', pick(motion >>> 4, PILE_MOTION.scrollLandPct).toFixed(0) + '%')
+        a.style.setProperty('--dur', pick(motion >>> 14, PILE_MOTION.intro.durationMs).toFixed(0) + 'ms')
+        a.dataset.timedDur = pick(motion >>> 14, PILE_MOTION.timed.durationMs).toFixed(0) + 'ms'
+        li.appendChild(a)
+        pile.appendChild(li)
+      })
+
+      /* books that fit on the first screen play the intro; the rest arrive by the selected mode */
+      if (observer) observer.disconnect()
+      observer = mode === 'timed' ? new IntersectionObserver(onTimedEntries, { root: scroller }) : null
+      const bottom = scroller.getBoundingClientRect().bottom
+      let introIndex = 0
+      pile.querySelectorAll('.spine').forEach((spine) => {
+        if (spine.getBoundingClientRect().top < bottom) {
+          spine.style.setProperty('--delay', introIndex++ * PILE_MOTION.intro.staggerMs + 'ms')
+          spine.classList.add('intro')
+        } else if (mode === 'timed') {
+          spine.classList.add('waiting')
+          observer.observe(spine.parentElement) /* the row: the spine itself sits off to the side while waiting */
+        } else {
+          spine.classList.add('scroll-in')
+        }
+      })
+    }
+
+    /* timed mode: start the slide `delayMs` after a book enters; with once=false, reset it when it leaves */
+    function onTimedEntries(entries) {
+      entries.forEach(({ target: row, isIntersecting }) => {
+        const target = row.firstElementChild
+        if (isIntersecting && target.classList.contains('waiting')) {
+          target.style.setProperty('--dur', target.dataset.timedDur)
+          target.style.setProperty('--delay', PILE_MOTION.timed.delayMs + 'ms')
+          target.classList.replace('waiting', 'intro')
+          if (once) observer.unobserve(row)
+        } else if (!isIntersecting && !once && target.classList.contains('intro')) {
+          target.classList.replace('intro', 'waiting')
+        }
+      })
+    }
+
+    function syncControls() {
+      document.querySelectorAll('.mode').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)))
+      const onceButton = document.getElementById('once')
+      onceButton.hidden = mode !== 'timed'
+      onceButton.textContent = once ? 'Entra una vez' : 'Entra cada vez que aparece'
+      document.querySelector('[data-mode="timed"]').textContent =
+        'Con demora (' + (PILE_MOTION.timed.delayMs / 1000).toLocaleString('es-AR') + ' s)'
+    }
+    document.querySelectorAll('.mode').forEach((b) =>
+      b.addEventListener('click', () => { mode = b.dataset.mode; syncControls(); render() })
+    )
+    document.getElementById('once').addEventListener('click', () => { once = !once; syncControls(); render() })
+    syncControls()
+
+    document.getElementById('replay').addEventListener('click', render)
+    document.getElementById('shuffle').addEventListener('click', () => { seed++; render() })
+    render()
+  </script>
+</body>
+</html>

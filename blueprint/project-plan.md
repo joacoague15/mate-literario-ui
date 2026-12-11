@@ -7,10 +7,10 @@
 
 ## 1. Problem - What problem are we solving?
 
-Problem: the backend records the club’s books, proposals, votes, meetings, attendance, and XP, but nobody can use it without sending HTTP requests by hand
-Main purpose: one app on every member’s phone that shows what we are reading, what’s proposed, when we meet, and lets members vote, comment, rate, and download the book
+Problem: the backend records the club’s books, proposals, votes, attendance, and XP, but nobody can use it without sending HTTP requests by hand
+Main purpose: one app on every member’s phone that shows what we are reading, what’s proposed, and lets members vote, comment, rate, and download the book
 Fun layer: make XP and levels visible, so showing up and proposing books feels rewarded
-Admin purpose: run the club from the same app: pick the next book, schedule meetings, confirm who came, manage members
+Admin purpose: run the club from the same app: pick the next book, confirm who read it, manage members
 Scope: a UI for the existing API only. No new backend behavior is assumed; gaps the UI hits are listed under Features and become server features if wanted
 Design constraint: phone first. Most use is a quick check on a phone, so the important things are one or two taps away
 
@@ -41,7 +41,7 @@ Current member: load who I am and whether I am an admin on start (`getCurrentMem
 
 Home
 
-Level card at the top: "Nivel actual: N" (level shown as a number), and a bar with my total XP toward the next level's threshold, as "x / y pt" (`getProfile` for my user id). Reference: level_progress_component.png
+Level card at the top: "Nivel N", "x / y puntos" with my total XP toward the next level's threshold, a dark bar on a white track, the mate icon on the right, and a background color per level from one ordered list (`getProfile` for my user id). References: level_progrss_component_level_1.png, level_progrss_component_level_2.png
 Below it, the club's reading pile: currently reading and already read books as the same spine pile as the proposals. The book being read now comes first, then readings by start date, newest first; readings with no start date go last
 The pile is put together in the UI: load every page of both shelves (`listLibrary` with `currently_reading` and `already_read`) and sort them, with no infinite scroll. The club has tens of books, not thousands; sorting on the server is a later option
 Tapping a spine opens its proposal page
@@ -81,12 +81,7 @@ Book page (not designed yet)
 
 Files: available formats with sizes, and download (`listBookFiles`, `getBookFileDownloadLink`)
 Delete my review (`deleteComment`)
-Context for a reading: its dates and meetings
-
-Meetings
-
-A reading’s meetings with date, time, and place (`listMeetings`, `getMeeting`)
-Who came to a past meeting, by name (`listAttendances`)
+Context for a reading: its start and end dates
 
 Profile
 
@@ -100,8 +95,7 @@ Start a reading: pick an open proposal, or start a catalog book directly, with o
 Finish the reading: mark it as read, with an optional end date (`finishReading`)
 Cover: paste an `https` image address, or remove it (`setBookCover`, `removeBookCover`)
 Upload a file: epub, pdf, or mobi, up to 50 MB, replacing an existing one of the same format (`uploadBookFile`)
-Meetings: create and edit date, time, and place for the current reading (`createMeeting`, `updateMeeting`)
-Attendance: confirm or un-confirm who came, from the member list (`confirmAttendance`, `unconfirmAttendance`)
+Attendance: on Home, a small icon button to the right of each spine of the reading pile (currently reading and already read) opens a bottom sheet titled with the book. It lists every active member by name (`listMembers`, every page) with a checkbox on the right, checked when they attended (`listAttendances` for the proposal). A tap saves right away: checked confirms (`confirmAttendance`), unchecked un-confirms (`unconfirmAttendance`). Fast taps are expected: the checkbox flips at once, each member has at most one request in flight and the last tap wins, members save in parallel, and a failure puts only that member back with a message. The member list is its own component so member management can reuse it
 Members: list members, grant or revoke admin, remove a member, with a confirmation step for removal (`listMembers`, `grantAdmin`, `revokeAdmin`, `removeMember`)
 
 PWA
@@ -113,7 +107,7 @@ Install hint: an iPhone-specific "Add to Home Screen" explanation, shown once
 
 Not in v1
 
-Push notifications and meeting reminders
+Push notifications and reminders
 RSVP / "I’ll attend" (listed in the server’s future ideas; needs new API)
 Doing things while offline (votes, comments) and syncing later
 An in-app book reader
@@ -144,8 +138,7 @@ Book files: downloaded straight from Supabase through the signed link, not throu
 
 Calculated in the UI
 
-Progress to next level: `total_xp` toward the next level's threshold, 15 × level (for example 25 / 30 pt at level 2)
-Upcoming vs past meetings: from `scheduled_at` and the device’s clock
+Progress to next level: `total_xp` toward the next level's threshold, 15 × level (for example 25 / 30 puntos at level 2)
 Local dates and times: API timestamps are UTC; shown in the device’s time zone
 
 ## 5. Tech - What stack are we using?
@@ -194,12 +187,13 @@ Layout
 
 Phone first; on wide screens the same layout centered with a max width
 Bottom tab bar. Inicio, Propuestas, and Perfil tabs are decided; more tabs, if any, are not decided yet
-Admin controls live on the screen they affect (a "Start reading" button on a proposal, "Confirm attendance" on a meeting). Only member management has its own screen, reached from Profile
-Sheets and dialogs slide up from the bottom for short forms (propose, meeting); leaving a review is its own screen
+Admin controls live on the screen they affect (a "Start reading" button on a proposal, attendance from Home’s reading pile). Only member management has its own screen, reached from Profile
+Sheets and dialogs slide up from the bottom for short forms and lists (propose, attendance); leaving a review is its own screen
 
 Behavior
 
 Instant feedback: votes update immediately and roll back with a message if the API refuses
+Pile animation: on Home and Propuestas, books on the first screen slide in on load from a random side, top to bottom; each book further down waits 0.2 s after it appears, then slides in on its own. Sides, speeds, and delays live in one constants file; still when "Reduce motion" is on. Reference: prototypes/pile-animation.html
 Loading: skeletons that match the content, not spinners on blank screens
 Empty states that say what to do next ("Nothing proposed yet - propose a book")
 Destructive actions (remove member, delete comment, revoke admin) ask for confirmation
@@ -223,6 +217,6 @@ Spanish (rioplatense)
 Reference with couple of images
 Dark mode not needed for v1
 API gaps: all of those features we can take into account, but after V1
-UI address: don't have it yet
+UI address: https://mate-literario-ui.onrender.com
 App name: "Mate Literario". Icon: not designed yet; use a placeholder icon for now
 

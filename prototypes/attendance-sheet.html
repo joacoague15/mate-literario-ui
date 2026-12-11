@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Mate Literario - Hoja de asistencia (prototipo)</title>
+  <link rel="stylesheet" href="theme.css" />
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh;
+      background: var(--bg-deep); color: var(--text);
+      font-family: var(--font-sans); font-weight: var(--weight-regular);
+      line-height: var(--leading);
+    }
+    /* lucide icons, inlined: 24 viewBox, stroke 2, round caps */
+    svg.lucide { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+    /* prototype chrome: view toggle + phone frame (not part of the app) */
+    .views { display: flex; gap: var(--space-2); justify-content: center; padding: var(--space-4); flex-wrap: wrap; }
+    .views button {
+      font: inherit; font-size: var(--text-sm); color: var(--text-muted); background: transparent;
+      border: var(--border-width) solid var(--border); border-radius: var(--radius-pill);
+      padding: var(--space-1) var(--space-4); cursor: pointer;
+    }
+    .views button[aria-pressed="true"] { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); }
+    .note { max-width: var(--column-max); margin: 0 auto var(--space-4); color: var(--text-faint); font-size: var(--text-xs); text-align: center; }
+    .phone {
+      position: relative; width: var(--column-max); height: 860px; margin: 0 auto var(--space-7);
+      background: var(--bg); border-radius: 28px; overflow: hidden; box-shadow: var(--shadow-float);
+    }
+
+    /* Home behind the sheet, simplified */
+    .behind { padding: var(--space-4) var(--space-2); }
+    .behind .lvl { height: 144px; margin: var(--space-4) var(--space-4) var(--space-5); border-radius: var(--radius-card); background: var(--spine-beige); }
+    .behind .sp { height: var(--h); width: var(--w); margin: 0 0 var(--space-1) var(--x); border-radius: var(--radius-spine); }
+    .beige { background: var(--spine-beige); }
+    .sage { background: var(--spine-sage); }
+    .periwinkle { background: var(--spine-periwinkle); }
+    .rose { background: var(--spine-rose); }
+    .sky { background: var(--spine-sky); }
+    .butter { background: var(--spine-butter); }
+    .scrim { position: absolute; inset: 0; background: var(--scrim); }
+
+    /* the sheet */
+    .sheet {
+      position: absolute; left: 0; right: 0; bottom: 0; max-height: 82%;
+      display: flex; flex-direction: column;
+      background: var(--surface); border-radius: 24px 24px 0 0; box-shadow: var(--shadow-float);
+      padding-bottom: var(--space-5);
+    }
+    .grip { width: 40px; height: 4px; margin: var(--space-2) auto 0; border-radius: var(--radius-pill); background: var(--border); }
+    .sheet-head { display: flex; align-items: flex-start; gap: var(--space-2); padding: var(--space-3) var(--space-2) var(--space-3) var(--space-5); }
+    .sheet-head > div { flex: 1; min-width: 0; padding-top: var(--space-1); }
+    .sheet-head h2 { margin: 0; font-size: var(--text-xl); font-weight: var(--weight-medium); line-height: 1.2; }
+    .sheet-head .book { margin: var(--space-1) 0 0; font-size: var(--text-base); color: var(--text); overflow-wrap: anywhere; }
+    .sheet-head .count { margin: var(--space-1) 0 0; font-size: var(--text-sm); color: var(--text-muted); }
+    .close {
+      flex: none; width: var(--touch); height: var(--touch); display: grid; place-items: center;
+      color: var(--text); background: none; border: 0; border-radius: var(--radius-pill); cursor: pointer;
+    }
+    .close:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+    .body { overflow-y: auto; padding: 0 var(--space-5); }
+
+    /* the reusable member list: name left, checkbox right, whole row is the label */
+    .members { list-style: none; margin: 0; padding: 0; }
+    .members li + li { border-top: var(--border-width) solid var(--surface-raised); }
+    .member {
+      display: flex; align-items: center; gap: var(--space-3); min-height: 52px; padding: var(--space-1) 0;
+      cursor: pointer; -webkit-tap-highlight-color: transparent;
+    }
+    .member .name { flex: 1; min-width: 0; font-size: var(--text-base); overflow-wrap: anywhere; }
+    .member .saving { font-size: var(--text-xs); color: var(--text-faint); }
+    .member input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+    .box {
+      flex: none; width: 24px; height: 24px; display: grid; place-items: center;
+      border: 2px solid var(--check-border); border-radius: 6px; color: transparent;
+      /* the 44 px target: the row is the label, so the whole row toggles */
+    }
+    .box svg { width: 16px; height: 16px; stroke-width: 3; }
+    .member input:checked + .box { background: var(--check-on); border-color: var(--check-on); color: var(--check-ink); }
+    .member input:focus-visible + .box { box-shadow: var(--focus-ring); }
+    .member:active .box { transform: scale(0.92); }
+
+    /* skeleton rows */
+    .sk { background: var(--skeleton); border-radius: var(--radius-spine); position: relative; overflow: hidden; }
+    .sk::after {
+      content: ""; position: absolute; inset: 0;
+      background: linear-gradient(90deg, transparent, var(--skeleton-shine), transparent);
+      animation: shine 1.4s infinite; transform: translateX(-100%);
+    }
+    @keyframes shine { to { transform: translateX(100%); } }
+    .sk-row { display: flex; align-items: center; justify-content: space-between; min-height: 52px; }
+    .sk-row + .sk-row { border-top: var(--border-width) solid var(--surface-raised); }
+    .sk-name { height: 16px; width: var(--w); }
+    .sk-box { width: 24px; height: 24px; border-radius: 6px; }
+    .sk-count { height: 14px; width: 120px; margin-top: var(--space-2); }
+
+    /* error + empty */
+    .state { text-align: center; padding: var(--space-5) var(--space-2) var(--space-4); }
+    .state h3 { margin: 0 0 var(--space-2); font-size: var(--text-lg); font-weight: var(--weight-medium); }
+    .state p { margin: 0 0 var(--space-5); font-size: var(--text-sm); color: var(--text-muted); }
+    .error-box {
+      text-align: left; padding: var(--space-4); border-radius: var(--radius-card);
+      background: var(--danger-soft); color: var(--text); font-size: var(--text-sm);
+    }
+    .error-box p { margin: 0 0 var(--space-3); }
+    .outline-btn {
+      min-height: var(--touch); padding: 0 var(--space-5);
+      font: inherit; font-size: var(--text-base); color: var(--text);
+      background: transparent; border: var(--border-width) solid var(--border-strong); border-radius: var(--radius-pill); cursor: pointer;
+    }
+
+    /* toast for a failed save */
+    .toast {
+      position: absolute; left: var(--space-4); right: var(--space-4); bottom: var(--space-5); z-index: 2;
+      padding: var(--space-3) var(--space-4); border-radius: var(--radius-card);
+      background: var(--surface-raised); color: var(--text); font-size: var(--text-sm); box-shadow: var(--shadow-float);
+      border-left: 4px solid var(--danger);
+    }
+
+    /* view switching: hide what the current view doesn't list */
+    body[data-view="loaded"] [data-only]:not([data-only~="loaded"]),
+    body[data-view="saving"] [data-only]:not([data-only~="saving"]),
+    body[data-view="failed"] [data-only]:not([data-only~="failed"]),
+    body[data-view="loading"] [data-only]:not([data-only~="loading"]),
+    body[data-view="error"] [data-only]:not([data-only~="error"]),
+    body[data-view="empty"] [data-only]:not([data-only~="empty"]) { display: none; }
+  </style>
+</head>
+<body data-view="loaded">
+  <nav class="views" aria-label="Estados del prototipo">
+    <button data-view="loaded" aria-pressed="true">Cargada</button>
+    <button data-view="saving" aria-pressed="false">Guardando</button>
+    <button data-view="failed" aria-pressed="false">Falló</button>
+    <button data-view="loading" aria-pressed="false">Cargando</button>
+    <button data-view="error" aria-pressed="false">Error</button>
+    <button data-view="empty" aria-pressed="false">Vacía</button>
+  </nav>
+  <p class="note">En "Cargada" los checkboxes funcionan: tocá una fila y el contador se actualiza. Cada toque guardaría al instante, sin botón "Guardar".</p>
+
+  <main class="phone">
+    <div class="behind" aria-hidden="true">
+      <div class="lvl"></div>
+      <div class="sp butter" style="--w:82%;--x:4%;--h:60px"></div>
+      <div class="sp sage" style="--w:78%;--x:9%;--h:44px"></div>
+      <div class="sp periwinkle" style="--w:80%;--x:3%;--h:52px"></div>
+      <div class="sp rose" style="--w:72%;--x:12%;--h:40px"></div>
+      <div class="sp sky" style="--w:84%;--x:0%;--h:72px"></div>
+    </div>
+    <div class="scrim"></div>
+
+    <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+      <div class="grip" aria-hidden="true"></div>
+      <header class="sheet-head">
+        <div>
+          <h2 id="sheet-title">Asistencia</h2>
+          <p class="book">Sobre héroes y tumbas</p>
+          <p class="count" data-only="loaded saving failed" aria-live="polite"><span id="count">4</span> de 10 asistieron</p>
+          <div class="sk sk-count" data-only="loading" aria-hidden="true"></div>
+        </div>
+        <button class="close" aria-label="Cerrar">
+          <svg class="lucide" viewBox="0 0 24 24"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>
+        </button>
+      </header>
+
+      <div class="body">
+        <!-- loaded / saving / failed: the reusable member list -->
+        <ul class="members" aria-label="Miembros" data-only="loaded saving failed">
+          <li><label class="member"><span class="name">Ana Fernández</span><input type="checkbox" checked /><span class="box"><svg class="lucide" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg></span></label></li>
+          <li><label class="member">
+            <span class="name">Bruno Díaz</span>
+            <span class="saving" data-only="saving">Guardando…</span>
+            <input type="checkbox" class="bruno" /><span class="box"><svg class="lucide" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg></span>
+          </label></li>
+          <li><label class="member"><span class="name">Carla Medina</span><input type="checkbox" checked /><span class="box"><svg class="lucide" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg></span></label></li>
+          <li><label class="member"><span class="name">Diego Ríos</span><input type="checkbox" /><span class="box"><svg class="lucide" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg></span></label></li>
+          <li><label class="member"><span class="name">Florencia Paz</span><input type="checkbox" checked /><span class="box"><svg class="lucide" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg></span></label></li>
+          <li><label class="member"><span class="name">Joaquín Agüero</span><input type="checkbox" /><span class="box"><svg class="lucide" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg></span></label></li>
+          <li><label class="member"><span class="name">Lucía Benítez</span><input type="checkbox" checked /><span class="box"><svg class="lucide" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg></span></label></li>
+          <li><label class="member"><span class="name">Martín Sosa</span><input type="checkbox" /><span class="box"><svg class="lucide" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg></span></label></li>
+          <li><label class="member"><span class="name">Micaela Ortiz Villanueva de la Torre</span><input type="checkbox" /><span class="box"><svg class="lucide" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg></span></label></li>
+          <li><label class="member"><span class="name">Tomás Herrera</span><input type="checkbox" /><span class="box"><svg class="lucide" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg></span></label></li>
+        </ul>
+
+        <!-- loading: content-shaped rows, no spinner -->
+        <div data-only="loading" role="status" aria-label="Cargando miembros">
+          <div class="sk-row"><div class="sk sk-name" style="--w:44%"></div><div class="sk sk-box"></div></div>
+          <div class="sk-row"><div class="sk sk-name" style="--w:32%"></div><div class="sk sk-box"></div></div>
+          <div class="sk-row"><div class="sk sk-name" style="--w:52%"></div><div class="sk sk-box"></div></div>
+          <div class="sk-row"><div class="sk sk-name" style="--w:38%"></div><div class="sk sk-box"></div></div>
+          <div class="sk-row"><div class="sk sk-name" style="--w:46%"></div><div class="sk sk-box"></div></div>
+          <div class="sk-row"><div class="sk sk-name" style="--w:30%"></div><div class="sk sk-box"></div></div>
+        </div>
+
+        <!-- error: the existing ErrorState, with Reintentar -->
+        <div class="state" data-only="error">
+          <div class="error-box" role="alert">
+            <p>No pudimos conectar con el servidor. Revisá tu conexión y probá de nuevo.</p>
+            <button class="outline-btn">Reintentar</button>
+          </div>
+        </div>
+
+        <!-- empty: only possible if every member was removed -->
+        <div class="state" data-only="empty">
+          <h3>Todavía no hay miembros</h3>
+          <p>Cuando alguien se sume al club, va a aparecer acá para marcar su asistencia.</p>
+        </div>
+      </div>
+    </section>
+
+    <div class="toast" role="status" data-only="failed">No pudimos guardar la asistencia de Bruno Díaz. Probá de nuevo.</div>
+  </main>
+
+  <script>
+    const bruno = document.querySelector(".bruno");
+    const count = document.getElementById("count");
+    const recount = () => (count.textContent = document.querySelectorAll(".members input:checked").length);
+    document.querySelectorAll(".members input").forEach((i) => i.addEventListener("change", recount));
+    document.querySelectorAll(".views button").forEach((b) =>
+      b.addEventListener("click", () => {
+        const view = b.dataset.view;
+        document.body.dataset.view = view;
+        document.querySelectorAll(".views button").forEach((x) => x.setAttribute("aria-pressed", x === b));
+        // saving: Bruno was just ticked and the request is out; failed: it came back refused, so he's unticked again
+        bruno.checked = view === "saving";
+        recount();
+      })
+    );
+  </script>
+</body>
+</html>
