@@ -8,9 +8,16 @@ export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
-    // Manifest only for now: no service worker is registered until the offline shell (13b).
+    // The app registers the service worker itself (src/main.tsx), so nothing is injected into index.html.
+    // 'prompt': a new version waits instead of taking over mid-session.
     VitePWA({
       injectRegister: false,
+      registerType: 'prompt',
+      // The app shell only, fonts included; the plugin adds the manifest and its icons. API responses are never cached.
+      includeAssets: ['icons/apple-touch-icon.png'],
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,woff2,svg}'],
+      },
       manifest: {
         name: 'Mate Literario',
         short_name: 'Mate Literario',
