@@ -15,3 +15,8 @@
 - [x] 10. **Profile** - the Perfil tab: the Home level card at the top and a half-width "Reviews escritas" tile below it with my books_rated, always two digits, review_count.png as reference
 - [x] 11. **Attendance** - admins get a small icon button to the right of each spine on Home's reading pile; it opens a bottom sheet with a reusable list of every active member, each with a checkbox to confirm or un-confirm their attendance to that book, saved on tap, with fast taps settled per member (last tap wins)
 - [x] 12. **Pile animation** - on Home and Propuestas, books on the first screen slide in on load from a random side, top to bottom; each book further down waits 0.2 s after it appears, then slides in on its own; sides, speeds, and delays live in one constants file; still when "Reduce motion" is on; prototypes/pile-animation.html as reference
+- [ ] 13. **Installable app (PWA)** - installs from the browser to the home screen, no app store listing; new UI follows the existing look
+    - [x] 13a. **Install** - vite-plugin-pwa manifest: name "Mate Literario", theme color, standalone display, placeholder icons until the final PNGs arrive
+    - [ ] 13b. **Offline shell** - the service worker caches the app shell, so the app opens without network, shows the last loaded data where it has it, and a clear "offline" notice
+    - [ ] 13c. **Update prompt** - a new version is picked up on the next open with a small "update available - reload" prompt
+    - [ ] 13d. **iPhone install hint** - an "Add to Home Screen" explanation, shown once on iPhone Safari when the app is not installed

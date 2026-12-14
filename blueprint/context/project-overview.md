@@ -1,6 +1,6 @@
 # Mate Literario - Project Overview
 
-<!-- blueprint:source-hash b778f73ed80746a61b81a91417e8bbdfb3da667a82bcf8f1aa7972eaa7677b69 -->
+<!-- blueprint:source-hash 839924c9ff158c5d43421719c5eb2bce496cbbba2ef35bb5f9aff5f9a99cd144 -->
 
 > "Mate Literario": a phone-first installable web app (PWA) for a friends' book club. Members see what the club is reading, propose books, review them, and earn XP. It is a UI for the Mate Literario Go API.
 
@@ -45,6 +45,11 @@ Build plan order (from `build-plan.md`):
 10. **Profile** - the Perfil tab: the Home level card at the top and a half-width "Reviews escritas" tile below it with my `books_rated`, always two digits. Reference: `review_count.png`.
 11. **Attendance** - admins get an icon button to the right of each spine on Home's reading pile; it opens a bottom sheet with a reusable list of every active member, each with a checkbox to confirm or un-confirm attendance to that book, saved on tap, fast taps settled per member (last tap wins).
 12. **Pile animation** - on Home and Propuestas, books on the first screen slide in on load from a random side, top to bottom; each book further down waits 0.2 s after it appears, then slides in on its own; values in one constants file; still with "Reduce motion". Reference: `prototypes/pile-animation.html`.
+13. **Installable app (PWA)** - installs from the browser, no store listing; new UI follows the existing look.
+   - 13a. **Install** - vite-plugin-pwa manifest: name, theme color, standalone, placeholder icons.
+   - 13b. **Offline shell** - opens without network, last loaded data where it has it, an "offline" notice.
+   - 13c. **Update prompt** - a new version is picked up on the next open, "update available - reload".
+   - 13d. **iPhone install hint** - "Add to Home Screen" explanation, once, on iPhone Safari when not installed.
 
 v1 scope from `project-plan.md` that is not in the build plan yet (add items as designs land):
 
@@ -52,7 +57,6 @@ v1 scope from `project-plan.md` that is not in the build plan yet (add items as 
 - **Book page** (not designed) - files with sizes and download, delete my review, its reading dates.
 - **Other members' profiles** - opened by tapping a name (proposer, commenter, attendee).
 - **Admin** - start a reading (from a proposal or a catalog book, optional dates), finish it, set/remove cover, upload epub/pdf/mobi (up to 50 MB, replaces same format), manage members (list, grant/revoke admin, remove with confirmation).
-- **PWA** - installable manifest (name "Mate Literario", placeholder icon), offline app shell with last loaded data plus an "offline" notice, "update available - reload" prompt, one-time iPhone install hint.
 
 Not in v1: push notifications and reminders, RSVP, offline actions with sync, in-app reader, automatic book metadata, dark mode, app store listing.
 
@@ -224,6 +228,6 @@ Layout and behavior:
 
 > Known and deferred. Resolve them in the plans, then re-run /overview.
 
-- **Undesigned screens** - Book page, other members' profiles, Admin, and PWA wait for designs before entering the build plan.
+- **Undesigned screens** - Book page, other members' profiles, and Admin wait for designs before entering the build plan.
 - **Voting on the pile** - tapping a spine opens the proposal page and spines show no votes, so one-tap voting needs its own control when voting is planned.
 - **Icon** - placeholder until designed.
