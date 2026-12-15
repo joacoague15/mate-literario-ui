@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Outlet } from 'react-router'
+import { InstallHint } from '@/components/shell/InstallHint'
 import { OfflineNotice } from '@/components/shell/OfflineNotice'
 import { UpdatePrompt } from '@/components/shell/UpdatePrompt'
 
@@ -18,6 +19,7 @@ export function AppFrame({ children }: { children?: ReactNode }) {
       <div className={TOP_AREA_CLASS}>
         <OfflineNotice />
         <UpdatePrompt />
+        <InstallHint />
       </div>
       {children ?? <Outlet />}
     </div>
