@@ -18,5 +18,5 @@
 - [ ] 13. **Installable app (PWA)** - installs from the browser to the home screen, no app store listing; new UI follows the existing look
     - [x] 13a. **Install** - vite-plugin-pwa manifest: name "Mate Literario", theme color, standalone display, placeholder icons until the final PNGs arrive
     - [x] 13b. **Offline shell** - the service worker caches the app shell, so the app opens without network, shows the last loaded data where it has it, and a clear "offline" notice
-    - [ ] 13c. **Update prompt** - a new version is picked up on the next open with a small "update available - reload" prompt
+    - [x] 13c. **Update prompt** - a new version is picked up on the next open with a small "update available - reload" prompt
     - [ ] 13d. **iPhone install hint** - an "Add to Home Screen" explanation, shown once on iPhone Safari when the app is not installed
