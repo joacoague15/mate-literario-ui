@@ -4,22 +4,28 @@ export const XP_PER_LEVEL = 15
 export interface LevelProgress {
   level: number
   nextLevel: number
-  xp: number
-  /** Total XP at which the next level starts. */
-  threshold: number
+  /** XP earned since the current level started, from 0 to `xpForLevel`. */
+  xpInLevel: number
+  /** XP each level takes. */
+  xpForLevel: number
   /** How full the bar is, from 0 to 1. */
   fraction: number
 }
 
-/** Total XP toward the next level's threshold. The level comes from the API, which owns the rule. */
+/**
+ * XP earned within the current level, out of the XP a level takes: 20 XP at level 2 is 5 / 15.
+ * The level comes from the API, which owns the rule; this only works out where that level starts.
+ */
 export function levelProgress(totalXp: number, level: number): LevelProgress {
-  const threshold = XP_PER_LEVEL * level
+  const levelStart = XP_PER_LEVEL * (level - 1)
+  // Kept in range in case the total and the level ever disagree.
+  const xpInLevel = Math.min(XP_PER_LEVEL, Math.max(0, totalXp - levelStart))
   return {
     level,
     nextLevel: level + 1,
-    xp: totalXp,
-    threshold,
-    fraction: Math.min(1, Math.max(0, totalXp / threshold)),
+    xpInLevel,
+    xpForLevel: XP_PER_LEVEL,
+    fraction: xpInLevel / XP_PER_LEVEL,
   }
 }
 

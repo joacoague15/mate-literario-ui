@@ -10,7 +10,7 @@
 - [x] 7. **Proposal page** - tapping a spine opens the proposal: cover (placeholder when missing), book, author, reading date, rating (5 stars, half steps) with the average, "Dejar review", and every member's review with their stars, single_proposal_screen.png as reference
 - [x] 8. **Leave a review** - "Dejar review" opens a screen to set my rating (half star = 1 point) and write my review; if I already left one, it opens filled in and saves as an edit
 - [x] 9. **Home** - the Inicio tab: my level card above the club's reading pile, level_progrss_component_level_1.png, level_progrss_component_level_2.png, and proposal_screen.png as reference
-    - [x] 9a. **Level card** - "Nivel N" and a bar with my total XP toward the next level's threshold as "x / y puntos", the mate icon, and a background color per level
+    - [x] 9a. **Level card** - "Nivel N" and a bar with the XP I earned in my current level, out of 15, as "x / y puntos", the mate icon, and a background color per level
     - [x] 9b. **Reading pile** - currently reading and already read books as the proposals' spine pile, reading now first, then by reading start date, newest first, with undated readings last
 - [x] 10. **Profile** - the Perfil tab: the Home level card at the top and a half-width "Reviews escritas" tile below it with my books_rated, always two digits, review_count.png as reference
 - [x] 11. **Attendance** - admins get a small icon button to the right of each spine on Home's reading pile; it opens a bottom sheet with a reusable list of every active member, each with a checkbox to confirm or un-confirm their attendance to that book, saved on tap, with fast taps settled per member (last tap wins)

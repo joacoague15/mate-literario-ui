@@ -7,21 +7,32 @@ describe('levelProgress', () => {
   })
 
   it.each([
-    [0, 1, 15, 0],
-    [10, 1, 15, 10 / 15],
-    [14, 1, 15, 14 / 15],
-    [25, 2, 30, 25 / 30],
-    [34, 3, 45, 34 / 45],
-  ])('puts %i XP at level %i toward %i', (xp, level, threshold, fraction) => {
-    expect(levelProgress(xp, level)).toEqual({ level, nextLevel: level + 1, xp, threshold, fraction })
+    [0, 1, 0],
+    [14, 1, 14],
+    [15, 2, 0],
+    [20, 2, 5],
+    [29, 2, 14],
+    [40, 3, 10],
+  ])('shows %i XP at level %i as %i / 15', (totalXp, level, xpInLevel) => {
+    expect(levelProgress(totalXp, level)).toEqual({
+      level,
+      nextLevel: level + 1,
+      xpInLevel,
+      xpForLevel: 15,
+      fraction: xpInLevel / 15,
+    })
   })
 
-  it('keeps the bar full when the XP is past the threshold', () => {
-    expect(levelProgress(40, 2).fraction).toBe(1)
+  it('stays empty when the total is below the level start', () => {
+    expect(levelProgress(10, 2)).toMatchObject({ xpInLevel: 0, fraction: 0 })
   })
 
-  it('keeps the bar empty when the XP is negative', () => {
-    expect(levelProgress(-3, 1).fraction).toBe(0)
+  it('stays full when the total is past the level end', () => {
+    expect(levelProgress(40, 2)).toMatchObject({ xpInLevel: 15, fraction: 1 })
+  })
+
+  it('stays empty when the XP is negative', () => {
+    expect(levelProgress(-3, 1)).toMatchObject({ xpInLevel: 0, fraction: 0 })
   })
 })
 

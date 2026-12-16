@@ -41,7 +41,7 @@ Current member: load who I am and whether I am an admin on start (`getCurrentMem
 
 Home
 
-Level card at the top: "Nivel N", "x / y puntos" with my total XP toward the next level's threshold, a dark bar on a white track, the mate icon on the right, and a background color per level from one ordered list (`getProfile` for my user id). References: level_progrss_component_level_1.png, level_progrss_component_level_2.png
+Level card at the top: "Nivel N", "x / y puntos" with the XP I earned in my current level, out of 15, a dark bar on a white track, the mate icon on the right, and a background color per level from one ordered list (`getProfile` for my user id). References: level_progrss_component_level_1.png, level_progrss_component_level_2.png
 Below it, the club's reading pile: currently reading and already read books as the same spine pile as the proposals. The book being read now comes first, then readings by start date, newest first; readings with no start date go last
 The pile is put together in the UI: load every page of both shelves (`listLibrary` with `currently_reading` and `already_read`) and sort them, with no infinite scroll. The club has tens of books, not thousands; sorting on the server is a later option
 Tapping a spine opens its proposal page
@@ -138,7 +138,7 @@ Book files: downloaded straight from Supabase through the signed link, not throu
 
 Calculated in the UI
 
-Progress to next level: `total_xp` toward the next level's threshold, 15 × level (for example 25 / 30 puntos at level 2)
+Progress to next level: the XP earned in the current level, out of 15: `total_xp` minus 15 × (level − 1) (for example 10 / 15 puntos at level 2 with 25 XP)
 Local dates and times: API timestamps are UTC; shown in the device’s time zone
 
 ## 5. Tech - What stack are we using?

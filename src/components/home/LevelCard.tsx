@@ -14,15 +14,15 @@ function LevelCardView({ totalXp, level }: { totalXp: number; level: number }) {
       <div className="flex min-w-0 flex-1 flex-col">
         <p className="text-lg">Nivel {progress.level}</p>
         <p aria-hidden="true" className="mt-1 text-xs">
-          {progress.xp} / {progress.threshold} puntos
+          {progress.xpInLevel} / {progress.xpForLevel} puntos
         </p>
         <div
           role="progressbar"
           aria-label={`Progreso al nivel ${progress.nextLevel}`}
           aria-valuemin={0}
-          aria-valuemax={progress.threshold}
-          aria-valuenow={progress.xp}
-          aria-valuetext={`${progress.xp} de ${progress.threshold} puntos`}
+          aria-valuemax={progress.xpForLevel}
+          aria-valuenow={progress.xpInLevel}
+          aria-valuetext={`${progress.xpInLevel} de ${progress.xpForLevel} puntos`}
           className="mt-4 h-3.5 w-full max-w-42 overflow-hidden rounded-full bg-xp-track"
         >
           <div className="h-full bg-xp-fill" style={{ width: `${progress.fraction * 100}%` }} />
@@ -47,7 +47,7 @@ function LevelCardSkeleton() {
   )
 }
 
-/** My level and my total XP toward the next one. */
+/** My level and the XP I earned within it, toward the next one. */
 export function LevelCard() {
   const profile = useMyProfile()
 
