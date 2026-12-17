@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { LEVEL_COLOR_CLASSES, levelColorClass, levelProgress, XP_PER_LEVEL } from './level-progress'
+import { LEVEL_COLOR_CLASSES, LEVEL_ICONS, levelColorClass, levelIcon, levelProgress, XP_PER_LEVEL } from './level-progress'
 
 describe('levelProgress', () => {
   it('uses 15 XP per level', () => {
@@ -53,5 +53,22 @@ describe('levelColorClass', () => {
 
   it('uses the first color for a level below 1', () => {
     expect(levelColorClass(0)).toBe('bg-level-gray')
+  })
+})
+
+describe('levelIcon', () => {
+  const [level1, level2] = LEVEL_ICONS
+
+  it('has a distinct icon for levels 1 and 2', () => {
+    expect(LEVEL_ICONS).toHaveLength(2)
+    expect(level1).not.toBe(level2)
+  })
+
+  it.each([0, 1])('shows the level 1 icon at level %s', (level) => {
+    expect(levelIcon(level)).toBe(level1)
+  })
+
+  it.each([2, 3, 10])('shows the level 2 icon at level %s', (level) => {
+    expect(levelIcon(level)).toBe(level2)
   })
 })

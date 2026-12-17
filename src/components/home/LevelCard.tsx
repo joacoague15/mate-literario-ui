@@ -1,5 +1,4 @@
-import mateLevelIcon from '@/assets/mate-level-icon.svg'
-import { levelColorClass, levelProgress } from '@/components/home/level-progress'
+import { levelColorClass, levelIcon, levelProgress } from '@/components/home/level-progress'
 import { useMyProfile } from '@/components/home/useMyProfile'
 import { ErrorState } from '@/components/states/ErrorState'
 import { Skeleton } from '@/components/states/Skeleton'
@@ -28,7 +27,7 @@ function LevelCardView({ totalXp, level }: { totalXp: number; level: number }) {
           <div className="h-full bg-xp-fill" style={{ width: `${progress.fraction * 100}%` }} />
         </div>
       </div>
-      <img src={mateLevelIcon} alt="" className="mr-3 h-24 w-auto shrink-0" />
+      <img src={levelIcon(progress.level)} alt="" className="mr-3 h-24 w-auto shrink-0" />
     </section>
   )
 }

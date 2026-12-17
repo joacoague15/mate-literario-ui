@@ -1,3 +1,6 @@
+import mateLevel1Icon from '@/assets/mate-level-1-icon.svg'
+import mateLevel2Icon from '@/assets/mate-level-2-icon.svg'
+
 /** The server's rule: a member gains a level every 15 XP (`level = 1 + floor(total_xp / 15)`). */
 export const XP_PER_LEVEL = 15
 
@@ -47,4 +50,16 @@ export const LEVEL_COLOR_CLASSES = [
 export function levelColorClass(level: number): (typeof LEVEL_COLOR_CLASSES)[number] {
   const index = Math.max(0, level - 1) % LEVEL_COLOR_CLASSES.length
   return LEVEL_COLOR_CLASSES[index]
+}
+
+/**
+ * Each level's mate icon, in order: level 1 is the first entry. Levels past the end keep the last
+ * icon (unlike colors, icons do not start over). The single place to add a level icon.
+ */
+export const LEVEL_ICONS = [mateLevel1Icon, mateLevel2Icon] as const
+
+/** The mate icon for a level. A level below 1, which the API never sends, gets the first icon. */
+export function levelIcon(level: number): string {
+  const index = Math.min(Math.max(0, level - 1), LEVEL_ICONS.length - 1)
+  return LEVEL_ICONS[index]
 }
