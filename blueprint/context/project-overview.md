@@ -41,7 +41,7 @@ Build plan order (from `build-plan.md`):
 8. **Leave a review** - "Dejar review" opens a screen to set my rating (half star = 1 point) and write my review; an existing review opens filled in and saves as an edit.
 9. **Home** - the Inicio tab: my level card above the club's reading pile. References: `level_progrss_component_level_1.png`, `level_progrss_component_level_2.png`, `proposal_screen.png`.
    - 9a. **Level card** - "Nivel N" and a bar with the XP I earned in my current level, out of 15, as "x / y puntos", the mate icon, and a background color per level.
-   - 9b. **Reading pile** - currently reading and already read books as the proposals' spine pile: reading now first, then by start date, newest first, undated last.
+   - 9b. **Reading pile** - currently reading and already read books as the proposals' spine pile: reading now first, then by end date (`ends_on`, shown as "Fecha de lectura"), newest first, undated last.
 10. **Profile** - the Perfil tab: the Home level card at the top and a half-width "Reviews escritas" tile below it with my `books_rated`, always two digits. Reference: `review_count.png`.
 11. **Attendance** - admins get an icon button to the right of each spine on Home's reading pile; it opens a bottom sheet with a reusable list of every active member, each with a checkbox to confirm or un-confirm attendance to that book, saved on tap, fast taps settled per member (last tap wins).
 12. **Pile animation** - on Home and Propuestas, books on the first screen slide in on load from a random side, top to bottom; each book further down waits 0.2 s after it appears, then slides in on its own; values in one constants file; still with "Reduce motion". Reference: `prototypes/pile-animation.html`.
@@ -86,7 +86,7 @@ Not in v1: push notifications and reminders, RSVP, offline actions with sync, in
 - No current-book card or download on Home.
 - **Level card (9a)** - top of the screen, from `getProfile` for my user id. Current design (fix "Redesign the level card", references `level_progrss_component_level_1.png` and `_level_2.png`): "Nivel N", "x / y puntos", a dark bar on a white track, the mate icon on the right, and a background color per level from one ordered list (`LEVEL_COLOR_CLASSES`). The label counts XP within the current level: `total_xp` − 15 × (`level` − 1), out of 15.
 - **Reading pile (9b)** - the same spine pile as Propuestas. Data: every page of `listLibrary` for `currently_reading` and `already_read`, merged in the UI; no infinite scroll (tens of books).
-- Order: `currently_reading` first, then `proposal.starts_on` newest first; no start date goes last. Tapping a spine opens `/proposals/:id`.
+- Order: `currently_reading` first, then `proposal.ends_on` newest first; no end date goes last. Tapping a spine opens `/proposals/:id`.
 - Empty state: the club hasn't read anything yet; point to the Propuestas tab.
 
 **Profile (10)**
@@ -162,7 +162,7 @@ Pagination: cursor based (`limit` 1-100, default 50; `cursor`; `next_cursor` nul
 
 - Stars from a 1-10 score: score / 2 in half steps. Average shown out of 5.
 - Level progress: `total_xp` toward 15 × `level`; card color by level from `LEVEL_COLOR_CLASSES` (cycles).
-- Home reading pile order: reading now first, then `starts_on` newest first, undated last.
+- Home reading pile order: reading now first, then `ends_on` newest first, undated last.
 - Local dates and times in the device time zone, via `Intl`.
 
 ## Tech stack

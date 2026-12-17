@@ -1,11 +1,11 @@
 import type { LibraryEntry } from '@/api/library'
 
-function startsOn(entry: LibraryEntry): string | null {
-  return entry.proposal.starts_on
+function endsOn(entry: LibraryEntry): string | null {
+  return entry.proposal.ends_on
 }
 
 /**
- * Home's pile order: the book being read now first, then by reading start date (newest first),
+ * Home's pile order: the book being read now first, then by reading end date (newest first),
  * undated readings last. Ties keep their incoming order, and the input is not changed.
  */
 export function sortReadingPile(entries: readonly LibraryEntry[]): LibraryEntry[] {
@@ -13,8 +13,8 @@ export function sortReadingPile(entries: readonly LibraryEntry[]): LibraryEntry[
     const aNow = a.proposal.status === 'currently_reading'
     const bNow = b.proposal.status === 'currently_reading'
     if (aNow !== bNow) return aNow ? -1 : 1
-    const aDate = startsOn(a)
-    const bDate = startsOn(b)
+    const aDate = endsOn(a)
+    const bDate = endsOn(b)
     if (aDate === bDate) return 0
     if (aDate === null) return 1
     if (bDate === null) return -1

@@ -5,7 +5,7 @@ import { sortReadingPile } from './reading-pile'
 type Status = 'currently_reading' | 'already_read'
 
 /** An entry whose proposal id doubles as its name in assertions. */
-function entry(id: string, status: Status, startsOn: string | null): LibraryEntry {
+function entry(id: string, status: Status, endsOn: string | null, startsOn: string | null = null): LibraryEntry {
   return {
     book: { id: `b${id}`, title: id, author: 'Autor', cover_url: null, created_by: '1', created_at: '2026-01-01T00:00:00Z' },
     proposal: {
@@ -21,7 +21,7 @@ function entry(id: string, status: Status, startsOn: string | null): LibraryEntr
       picked_by: '1',
       picked_at: '2026-01-01T00:00:00Z',
       starts_on: startsOn,
-      ends_on: null,
+      ends_on: endsOn,
     },
   }
 }
@@ -38,7 +38,7 @@ describe('sortReadingPile', () => {
     expect(ids(sortReadingPile(pile))).toEqual(['now-old', 'now-undated', 'read-new'])
   })
 
-  it('sorts read books by start date, newest first', () => {
+  it('sorts read books by end date, newest first', () => {
     const pile = [
       entry('march', 'already_read', '2026-03-01'),
       entry('november', 'already_read', '2026-11-15'),
@@ -48,7 +48,20 @@ describe('sortReadingPile', () => {
     expect(ids(sortReadingPile(pile))).toEqual(['november', 'july', 'march', 'last-year'])
   })
 
-  it('puts readings with no start date last', () => {
+  it('orders by end date even when the start dates disagree', () => {
+    const pile = [
+      entry('short-late-start', 'already_read', '2026-06-30', '2026-06-01'),
+      entry('long-early-start', 'already_read', '2026-08-31', '2026-03-01'),
+    ]
+    expect(ids(sortReadingPile(pile))).toEqual(['long-early-start', 'short-late-start'])
+  })
+
+  it('puts readings with no end date last, even with a start date', () => {
+    const started = [entry('started-only', 'already_read', null, '2026-12-01'), entry('ended', 'already_read', '2026-05-01')]
+    expect(ids(sortReadingPile(started))).toEqual(['ended', 'started-only'])
+  })
+
+  it('puts readings with no end date last', () => {
     const pile = [entry('no-date', 'already_read', null), entry('dated', 'already_read', '2026-05-01')]
     expect(ids(sortReadingPile(pile))).toEqual(['dated', 'no-date'])
   })
