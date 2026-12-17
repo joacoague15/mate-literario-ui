@@ -37,7 +37,7 @@ export function ProposalPage() {
           coverUrl={book.data.cover_url}
           placeholderClass={spineLook(proposal.data.id).colorClass}
         />
-        <ProposalDetails book={book.data} rating={rating} />
+        <ProposalDetails book={book.data} endsOn={proposal.data.ends_on} rating={rating} />
         {canReview(proposal.data.status) ? (
           <Link
             to={`/proposals/${encodeURIComponent(id)}/review`}

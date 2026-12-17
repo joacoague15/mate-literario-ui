@@ -264,7 +264,19 @@ export interface paths {
          * @description Any member.
          */
         get: operations["getBook"];
-        put?: never;
+        /**
+         * Edit a book's title or author
+         * @description Admins only. Changes the title, the author, or both; a field that is
+         *     missing or `null` keeps its stored value, and at least one must be
+         *     sent. The cover has its own endpoint. Nothing else about the book
+         *     changes, whatever the status of its proposals. Retrying is safe.
+         *
+         *     The resulting title and author must not be those of another book
+         *     (surrounding spaces trimmed, case ignored, as in `createBook`), also
+         *     when only one of them is sent. Changing only the capitals of the book's
+         *     own title works. A non-admin gets `403` whatever the id or the body.
+         */
+        put: operations["updateBook"];
         post?: never;
         delete?: never;
         options?: never;
@@ -349,7 +361,17 @@ export interface paths {
         get: operations["getProposal"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete an open proposal
+         * @description Admins only, on a proposal in `reading_proposal`. Permanently deletes
+         *     the proposal and its votes, and takes back the XP the proposer earned
+         *     for it. Its book is deleted too, unless the book has another proposal
+         *     (it was read before), an uploaded file, a rating, or a comment, even a
+         *     deleted one; then the book stays in the catalog. A proposal the club
+         *     has picked cannot be deleted. No request body is read. Deleting a
+         *     proposal that is already deleted is answered with `404`.
+         */
+        delete: operations["deleteProposal"];
         options?: never;
         head?: never;
         patch?: never;
@@ -413,14 +435,43 @@ export interface paths {
          *     Retrying is safe: starting the reading that is already in progress
          *     returns it with `200`; the dates sent must still be valid but are not
          *     stored. Two identical `book_id` requests sent at the same moment may
-         *     instead get one `201` and one `409`. Dates can only be set here and
-         *     when finishing.
+         *     instead get one `201` and one `409`. Change the dates later with
+         *     `PUT /v1/proposals/{id}/dates`.
          *
          *     An id in the body is checked like this: a JSON number instead of a
          *     string is `400`, a string that is not a positive integer is `422`,
          *     and an id that names nothing is `404`.
          */
         post: operations["startReading"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/proposals/{id}/dates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set, change, or clear a reading's dates
+         * @description Admins only, on a proposal in `currently_reading` or `already_read`.
+         *     Changes `starts_on`, `ends_on`, or both; at least one must be sent. A
+         *     date that is missing keeps its stored value. Unlike elsewhere in this
+         *     API, `null` does not count as not sent here: it clears the stored date.
+         *
+         *     The resulting `ends_on` must not be before the resulting `starts_on`,
+         *     also when only one of them is sent; otherwise the answer is `422` and
+         *     nothing changes. Nothing else about the proposal changes. Retrying is
+         *     safe. A path id that is not a positive integer is `404`, checked before
+         *     the admin check.
+         */
+        put: operations["setReadingDates"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -826,6 +877,23 @@ export interface components {
              */
             author: string;
         };
+        /** @description At least one of `title` and `author` is required. */
+        UpdateBookRequest: {
+            /**
+             * @description Surrounding spaces are trimmed; 1 to 200 characters, no NUL. Missing or
+             *     `null` keeps the stored title. Member-entered plain text: a UI must
+             *     render it as text, never as HTML.
+             * @example Rayuela
+             */
+            title?: string | null;
+            /**
+             * @description Surrounding spaces are trimmed; 1 to 200 characters, no NUL. Missing or
+             *     `null` keeps the stored author. Member-entered plain text: a UI must
+             *     render it as text, never as HTML.
+             * @example Julio Cortázar
+             */
+            author?: string | null;
+        };
         SetBookCoverRequest: {
             /**
              * Format: uri
@@ -981,6 +1049,23 @@ export interface components {
             /**
              * Format: date
              * @description Optional last day of the reading, `YYYY-MM-DD`; not before `starts_on`.
+             * @example 2026-12-31
+             */
+            ends_on?: string | null;
+        };
+        /** @description At least one of `starts_on` and `ends_on` is required. */
+        SetReadingDatesRequest: {
+            /**
+             * Format: date
+             * @description First day of the reading, `YYYY-MM-DD`. Missing keeps the stored
+             *     date; `null` clears it.
+             * @example 2026-12-01
+             */
+            starts_on?: string | null;
+            /**
+             * Format: date
+             * @description Last day of the reading, `YYYY-MM-DD`; not before `starts_on`.
+             *     Missing keeps the stored date; `null` clears it.
              * @example 2026-12-31
              */
             ends_on?: string | null;
@@ -1856,6 +1941,48 @@ export interface operations {
             500: components["responses"]["Internal"];
         };
     };
+    updateBook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The book's id. Anything but a positive integer is answered with `404`. */
+                id: components["parameters"]["BookID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateBookRequest"];
+            };
+        };
+        responses: {
+            /** @description The book, with its new title and author. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Book"];
+                };
+            };
+            400: components["responses"]["InvalidJSON"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["BookNotFound"];
+            /** @description Another book has the resulting title and author; nothing changed. Error code: `book_already_exists`, message `another book already has this title and author`. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            422: components["responses"]["ValidationFailed"];
+            500: components["responses"]["Internal"];
+        };
+    };
     setBookCover: {
         parameters: {
             query?: never;
@@ -1983,6 +2110,40 @@ export interface operations {
             500: components["responses"]["Internal"];
         };
     };
+    deleteProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The proposal's id. Anything but a positive integer is answered with `404`. */
+                id: components["parameters"]["ProposalID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Proposal deleted, with its book when nothing else used it. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ProposalNotFound"];
+            /** @description The proposal is `currently_reading` or `already_read`; nothing changed. Error code: `proposal_already_picked`, message `the club has already picked this proposal`. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            500: components["responses"]["Internal"];
+        };
+    };
     voteForProposal: {
         parameters: {
             query?: never;
@@ -2085,6 +2246,48 @@ export interface operations {
              *     read; this is checked first. Error code `reading_in_progress`: the
              *     club is reading another book.
              */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            422: components["responses"]["ValidationFailed"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    setReadingDates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The proposal's id. Anything but a positive integer is answered with `404`. */
+                id: components["parameters"]["ProposalID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetReadingDatesRequest"];
+            };
+        };
+        responses: {
+            /** @description The proposal, with its resulting dates. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Proposal"];
+                };
+            };
+            400: components["responses"]["InvalidJSON"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ProposalNotFound"];
+            /** @description The proposal is still `reading_proposal`: the club has not started reading it. Error code: `proposal_not_picked`, message `the club has not started reading this proposal`. */
             409: {
                 headers: {
                     [name: string]: unknown;

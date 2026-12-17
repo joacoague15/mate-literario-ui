@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import type { components } from '@/api/schema'
 import { Stars } from '@/components/proposals/Stars'
+import { formatReadingDate } from '@/components/proposals/reading-date'
 import { formatOutOfFive, ratingLabel, scoreLabel } from '@/components/proposals/star-math'
 import { ErrorState } from '@/components/states/ErrorState'
 import { Skeleton } from '@/components/states/Skeleton'
@@ -48,15 +49,27 @@ function RatingValue({ rating }: { rating: RatingState }) {
   return <Skeleton className="ml-auto h-5 w-36" />
 }
 
+interface ProposalDetailsProps {
+  book: Book
+  /** The proposal's last reading day, `YYYY-MM-DD`, or `null` when not set. */
+  endsOn: string | null
+  rating: RatingState
+}
+
 /** Book, author, reading date, and the club's rating. */
-export function ProposalDetails({ book, rating }: { book: Book; rating: RatingState }) {
+export function ProposalDetails({ book, endsOn, rating }: ProposalDetailsProps) {
+  const readingDate = formatReadingDate(endsOn)
   return (
     <dl className="px-6">
       <Row label="Libro:">{book.title}</Row>
       <Row label="Autor/a:">{book.author}</Row>
       <Row label="Fecha de lectura:">
-        <span aria-hidden="true">—</span>
-        <span className="sr-only">sin fecha</span>
+        {readingDate ?? (
+          <>
+            <span aria-hidden="true">—</span>
+            <span className="sr-only">sin fecha</span>
+          </>
+        )}
       </Row>
       <Row label="Rating:">
         <RatingValue rating={rating} />
